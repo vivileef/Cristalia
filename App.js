@@ -18,6 +18,7 @@ import PublicacionesAPI from './src/screens/PublicacionesAPI';
 import AutenticacionToken from './src/screens/AutenticacionToken';
 import GestorSolicitudesScreen from './src/screens/GestorSolicitudesScreen';
 import RendimientoListaScreen from './src/screens/RendimientoListaScreen';
+import ControlErroresAPIScreen from './src/screens/ControlErroresAPIScreen';
 import AvisosScreen from './src/screens/avisosScreen';
 import PerfilScreen from './src/screens/perfilScreen';
 import UbicacionScreen from './src/screens/ubicacionScreen';
@@ -275,6 +276,7 @@ export default function App() {
                     onAbrirGestorSolicitudes={() => setPantallaActual(RUTAS.GESTOR_SOLICITUDES)}
                     onAbrirSolicitudesAPI={() => setPantallaActual(RUTAS.SOLICITUDES_API)}
                     onAbrirRendimientoLista={() => setPantallaActual(RUTAS.RENDIMIENTO_LISTA)}
+                    onAbrirControlErroresAPI={() => setPantallaActual(RUTAS.CONTROL_ERRORES_API)}
                     onAbrirPublicacionesAPI={() => setPantallaActual(RUTAS.PUBLICACIONES_API)}
                     onAbrirAutenticacionToken={() => setPantallaActual(RUTAS.AUTENTICACION_TOKEN)}
                 />
@@ -294,6 +296,9 @@ export default function App() {
             break;
         case RUTAS.RENDIMIENTO_LISTA:
             pantalla = <RendimientoListaScreen onVolver={() => setPantallaActual(RUTAS.SOLICITUDES)} />;
+            break;
+        case RUTAS.CONTROL_ERRORES_API:
+            pantalla = <ControlErroresAPIScreen onVolver={() => setPantallaActual(RUTAS.SOLICITUDES)} />;
             break;
         case RUTAS.AVISOS:
             pantalla = (

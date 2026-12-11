@@ -7,6 +7,7 @@ export const RUTAS = {
     AUTENTICACION_TOKEN: 'autenticacionToken',
     GESTOR_SOLICITUDES: 'gestorSolicitudes',
     RENDIMIENTO_LISTA: 'rendimientoLista',
+    CONTROL_ERRORES_API: 'controlErroresApi',
     TRABAJOS: 'trabajos',
     REPORTES: 'reportes',
     AVISOS: 'avisos',

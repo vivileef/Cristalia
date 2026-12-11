@@ -31,6 +31,7 @@ export default function SolicitudScreen({
     onAbrirGestorSolicitudes,
     onAbrirSolicitudesAPI,
     onAbrirRendimientoLista,
+    onAbrirControlErroresAPI,
     onAbrirPublicacionesAPI,
     onAbrirAutenticacionToken,
 }) {
@@ -145,6 +146,11 @@ export default function SolicitudScreen({
                     texto="Práctica: Rendimiento ScrollView vs FlatList"
                     variante="secundario"
                     onPress={onAbrirRendimientoLista}
+                />
+                <Boton
+                    texto="Práctica: Control de errores API"
+                    variante="secundario"
+                    onPress={onAbrirControlErroresAPI}
                 />
                 <Boton
                     texto="Práctica: Publicaciones desde API pública"
