@@ -28,10 +28,6 @@ export default function SolicitudScreen({
     onAgregarTrabajo,
     onActualizarTrabajo,
     onAbrirPractica,
-    onAbrirGestorSolicitudes,
-    onAbrirSolicitudesAPI,
-    onAbrirPublicacionesAPI,
-    onAbrirAutenticacionToken,
 }) {
     const [filtro, setFiltro] = useState('todos');
     const [cliente, setCliente] = useState('');
@@ -130,26 +126,6 @@ export default function SolicitudScreen({
         <View style={styles.pantalla}>
             <CabeceraMarca titulo="Solicitudes" subtitulo="Cotiza y revisa tus trabajos." />
             <ContenedorScroll>
-                <Boton
-                    texto="Práctica: Gestor con Context API"
-                    variante="secundario"
-                    onPress={onAbrirGestorSolicitudes}
-                />
-                <Boton
-                    texto="Práctica: Solicitudes desde API Laravel"
-                    variante="secundario"
-                    onPress={onAbrirSolicitudesAPI}
-                />
-                <Boton
-                    texto="Práctica: Publicaciones desde API pública"
-                    variante="secundario"
-                    onPress={onAbrirPublicacionesAPI}
-                />
-                <Boton
-                    texto="Práctica: Autenticación con token"
-                    variante="secundario"
-                    onPress={onAbrirAutenticacionToken}
-                />
                 <View style={styles.cotizacionUnificada}>
                     <BannerCotizacion variante="encabezado" />
                     <View style={styles.formularioCuerpo}>

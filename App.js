@@ -271,10 +271,6 @@ export default function App() {
                     onAgregarTrabajo={agregarTrabajoDesdeSolicitud}
                     onActualizarTrabajo={actualizarTrabajo}
                     onAbrirPractica={() => abrirPractica(RUTAS.ACELEROMETRO, RUTAS.SOLICITUDES)}
-                    onAbrirGestorSolicitudes={() => setPantallaActual(RUTAS.GESTOR_SOLICITUDES)}
-                    onAbrirSolicitudesAPI={() => setPantallaActual(RUTAS.SOLICITUDES_API)}
-                    onAbrirPublicacionesAPI={() => setPantallaActual(RUTAS.PUBLICACIONES_API)}
-                    onAbrirAutenticacionToken={() => setPantallaActual(RUTAS.AUTENTICACION_TOKEN)}
                 />
             );
             break;
