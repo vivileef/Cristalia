@@ -45,7 +45,7 @@ Expo Go: `npm start`.
 ## Probar push (FCM)
 
 1. `npm run start:apk` en la PC.
-2. Login demo: `danna@live.uleam.edu.ec` / `paulina`.
+2. Inicia sesión con los valores de prueba configurados localmente en `.env.local`; no los incluyas en capturas.
 3. **Push** → **Registrar dispositivo**.
 4. Remota: [expo.dev/notifications](https://expo.dev/notifications).
 5. Local: guardar cotización en **Solicitudes**.

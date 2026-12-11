@@ -1,11 +1,11 @@
 /** Perfil de la administradora (coincide con login demo). */
 export const usuario = {
-    iniciales: 'DA',
-    nombre: 'Danna',
+    iniciales: process.env.EXPO_PUBLIC_DEMO_INITIALS || 'CT',
+    nombre: process.env.EXPO_PUBLIC_DEMO_NAME || 'Equipo de prueba',
     rol: 'Administradora',
     empresa: 'Cristalia',
-    telefono: '098 765 4321',
-    correo: 'danna@live.uleam.edu.ec',
+    telefono: process.env.EXPO_PUBLIC_DEMO_PHONE || 'No registrado',
+    correo: process.env.EXPO_PUBLIC_DEMO_EMAIL || 'No registrado',
 };
 
 export const avisosIniciales = [];

@@ -25,7 +25,7 @@ npm run start:apk  # APK EAS + push remota
 
 **Seguridad:** nunca hagas commit de `google-services.json`. Si una clave se filtró, restríngela o regénérala en Google Cloud y vuelve a subir el archivo a EAS (detalle en [docs/PUSH-ANDROID.md](docs/PUSH-ANDROID.md)).
 
-**Demo:** correo `danna@live.uleam.edu.ec`, clave `paulina`.
+**Inicio de sesión de prueba:** copia `.env.example` como `.env.local` y define tus propios valores. `.env.local` está ignorado por Git. La validación es solo de prototipo y no reemplaza autenticación segura.
 
 ## Push y Android
 
@@ -38,6 +38,10 @@ En **Solicitudes**, abre **Práctica: Gestor con Context API** para registrar y 
 Para probarlo en web: `npm run web`. También puedes usar Expo Go con `npm start` o el APK de desarrollo con `npm run start:apk`.
 
 Para las evidencias, captura: (1) la lista vacía con total 0, (2) una solicitud agregada con el total actualizado y (3) la lista después de eliminarla, con el total actualizado.
+
+## Práctica: API Laravel
+
+El endpoint fuente y los pasos para iniciar Laravel están en [backend/laravel/README.md](backend/laravel/README.md). En la app, abre **Solicitudes → Práctica: Solicitudes desde API Laravel** para cargar los registros; la pantalla muestra carga, error y reintento.
 
 ## Estructura
 

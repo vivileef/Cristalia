@@ -2,6 +2,7 @@
 export const RUTAS = {
     INICIO: 'inicio',
     SOLICITUDES: 'solicitudes',
+    SOLICITUDES_API: 'solicitudesApi',
     GESTOR_SOLICITUDES: 'gestorSolicitudes',
     TRABAJOS: 'trabajos',
     REPORTES: 'reportes',

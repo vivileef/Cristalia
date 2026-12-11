@@ -29,6 +29,7 @@ export default function SolicitudScreen({
     onActualizarTrabajo,
     onAbrirPractica,
     onAbrirGestorSolicitudes,
+    onAbrirSolicitudesAPI,
 }) {
     const [filtro, setFiltro] = useState('todos');
     const [cliente, setCliente] = useState('');
@@ -131,6 +132,11 @@ export default function SolicitudScreen({
                     texto="Práctica: Gestor con Context API"
                     variante="secundario"
                     onPress={onAbrirGestorSolicitudes}
+                />
+                <Boton
+                    texto="Práctica: Solicitudes desde API Laravel"
+                    variante="secundario"
+                    onPress={onAbrirSolicitudesAPI}
                 />
                 <View style={styles.cotizacionUnificada}>
                     <BannerCotizacion variante="encabezado" />

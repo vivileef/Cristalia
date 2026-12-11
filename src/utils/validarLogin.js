@@ -24,6 +24,13 @@ export function validarLogin(correo, clave) {
         };
     }
 
+    if (!CREDENCIALES_DEMO.correo || !CREDENCIALES_DEMO.clave) {
+        return {
+            valido: false,
+            mensaje: 'Configura las credenciales locales de prueba antes de iniciar sesión.',
+        };
+    }
+
     const correoEsperado = CREDENCIALES_DEMO.correo.toLowerCase();
     const claveEsperada = CREDENCIALES_DEMO.clave.toLowerCase();
 
