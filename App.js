@@ -15,6 +15,7 @@ import ReportesScreen from './src/screens/reportesScreen';
 import SolicitudScreen from './src/screens/solicitudScreen';
 import SolicitudesAPI from './src/screens/SolicitudesAPI';
 import PublicacionesAPI from './src/screens/PublicacionesAPI';
+import AutenticacionToken from './src/screens/AutenticacionToken';
 import GestorSolicitudesScreen from './src/screens/GestorSolicitudesScreen';
 import AvisosScreen from './src/screens/avisosScreen';
 import PerfilScreen from './src/screens/perfilScreen';
@@ -273,6 +274,7 @@ export default function App() {
                     onAbrirGestorSolicitudes={() => setPantallaActual(RUTAS.GESTOR_SOLICITUDES)}
                     onAbrirSolicitudesAPI={() => setPantallaActual(RUTAS.SOLICITUDES_API)}
                     onAbrirPublicacionesAPI={() => setPantallaActual(RUTAS.PUBLICACIONES_API)}
+                    onAbrirAutenticacionToken={() => setPantallaActual(RUTAS.AUTENTICACION_TOKEN)}
                 />
             );
             break;
@@ -281,6 +283,9 @@ export default function App() {
             break;
         case RUTAS.PUBLICACIONES_API:
             pantalla = <PublicacionesAPI onVolver={() => setPantallaActual(RUTAS.SOLICITUDES)} />;
+            break;
+        case RUTAS.AUTENTICACION_TOKEN:
+            pantalla = <AutenticacionToken onVolver={() => setPantallaActual(RUTAS.SOLICITUDES)} />;
             break;
         case RUTAS.GESTOR_SOLICITUDES:
             pantalla = <GestorSolicitudesScreen onVolver={() => setPantallaActual(RUTAS.SOLICITUDES)} />;

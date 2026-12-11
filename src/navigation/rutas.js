@@ -4,6 +4,7 @@ export const RUTAS = {
     SOLICITUDES: 'solicitudes',
     SOLICITUDES_API: 'solicitudesApi',
     PUBLICACIONES_API: 'publicacionesApi',
+    AUTENTICACION_TOKEN: 'autenticacionToken',
     GESTOR_SOLICITUDES: 'gestorSolicitudes',
     TRABAJOS: 'trabajos',
     REPORTES: 'reportes',

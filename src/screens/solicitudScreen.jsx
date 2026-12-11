@@ -31,6 +31,7 @@ export default function SolicitudScreen({
     onAbrirGestorSolicitudes,
     onAbrirSolicitudesAPI,
     onAbrirPublicacionesAPI,
+    onAbrirAutenticacionToken,
 }) {
     const [filtro, setFiltro] = useState('todos');
     const [cliente, setCliente] = useState('');
@@ -143,6 +144,11 @@ export default function SolicitudScreen({
                     texto="Práctica: Publicaciones desde API pública"
                     variante="secundario"
                     onPress={onAbrirPublicacionesAPI}
+                />
+                <Boton
+                    texto="Práctica: Autenticación con token"
+                    variante="secundario"
+                    onPress={onAbrirAutenticacionToken}
                 />
                 <View style={styles.cotizacionUnificada}>
                     <BannerCotizacion variante="encabezado" />
