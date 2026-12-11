@@ -30,6 +30,7 @@ export default function SolicitudScreen({
     onAbrirPractica,
     onAbrirGestorSolicitudes,
     onAbrirSolicitudesAPI,
+    onAbrirRendimientoLista,
 }) {
     const [filtro, setFiltro] = useState('todos');
     const [cliente, setCliente] = useState('');
@@ -137,6 +138,11 @@ export default function SolicitudScreen({
                     texto="Práctica: Solicitudes desde API Laravel"
                     variante="secundario"
                     onPress={onAbrirSolicitudesAPI}
+                />
+                <Boton
+                    texto="Práctica: Rendimiento ScrollView vs FlatList"
+                    variante="secundario"
+                    onPress={onAbrirRendimientoLista}
                 />
                 <View style={styles.cotizacionUnificada}>
                     <BannerCotizacion variante="encabezado" />

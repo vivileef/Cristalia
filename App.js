@@ -15,6 +15,7 @@ import ReportesScreen from './src/screens/reportesScreen';
 import SolicitudScreen from './src/screens/solicitudScreen';
 import SolicitudesAPI from './src/screens/SolicitudesAPI';
 import GestorSolicitudesScreen from './src/screens/GestorSolicitudesScreen';
+import RendimientoListaScreen from './src/screens/RendimientoListaScreen';
 import AvisosScreen from './src/screens/avisosScreen';
 import PerfilScreen from './src/screens/perfilScreen';
 import UbicacionScreen from './src/screens/ubicacionScreen';
@@ -271,6 +272,7 @@ export default function App() {
                     onAbrirPractica={() => abrirPractica(RUTAS.ACELEROMETRO, RUTAS.SOLICITUDES)}
                     onAbrirGestorSolicitudes={() => setPantallaActual(RUTAS.GESTOR_SOLICITUDES)}
                     onAbrirSolicitudesAPI={() => setPantallaActual(RUTAS.SOLICITUDES_API)}
+                    onAbrirRendimientoLista={() => setPantallaActual(RUTAS.RENDIMIENTO_LISTA)}
                 />
             );
             break;
@@ -279,6 +281,9 @@ export default function App() {
             break;
         case RUTAS.GESTOR_SOLICITUDES:
             pantalla = <GestorSolicitudesScreen onVolver={() => setPantallaActual(RUTAS.SOLICITUDES)} />;
+            break;
+        case RUTAS.RENDIMIENTO_LISTA:
+            pantalla = <RendimientoListaScreen onVolver={() => setPantallaActual(RUTAS.SOLICITUDES)} />;
             break;
         case RUTAS.AVISOS:
             pantalla = (

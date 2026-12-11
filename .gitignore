@@ -33,6 +33,7 @@ yarn-error.*
 
 # local env files
 .env*.local
+.env
 
 # Firebase / FCM (nunca subir a Git)
 google-services.json
