@@ -3,6 +3,8 @@ export const RUTAS = {
     INICIO: 'inicio',
     SOLICITUDES: 'solicitudes',
     SOLICITUDES_API: 'solicitudesApi',
+    PUBLICACIONES_API: 'publicacionesApi',
+    AUTENTICACION_TOKEN: 'autenticacionToken',
     GESTOR_SOLICITUDES: 'gestorSolicitudes',
     RENDIMIENTO_LISTA: 'rendimientoLista',
     TRABAJOS: 'trabajos',

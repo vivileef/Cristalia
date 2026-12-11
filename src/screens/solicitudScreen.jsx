@@ -31,6 +31,8 @@ export default function SolicitudScreen({
     onAbrirGestorSolicitudes,
     onAbrirSolicitudesAPI,
     onAbrirRendimientoLista,
+    onAbrirPublicacionesAPI,
+    onAbrirAutenticacionToken,
 }) {
     const [filtro, setFiltro] = useState('todos');
     const [cliente, setCliente] = useState('');
@@ -143,6 +145,16 @@ export default function SolicitudScreen({
                     texto="Práctica: Rendimiento ScrollView vs FlatList"
                     variante="secundario"
                     onPress={onAbrirRendimientoLista}
+                />
+                <Boton
+                    texto="Práctica: Publicaciones desde API pública"
+                    variante="secundario"
+                    onPress={onAbrirPublicacionesAPI}
+                />
+                <Boton
+                    texto="Práctica: Autenticación con token"
+                    variante="secundario"
+                    onPress={onAbrirAutenticacionToken}
                 />
                 <View style={styles.cotizacionUnificada}>
                     <BannerCotizacion variante="encabezado" />
