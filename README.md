@@ -31,6 +31,14 @@ npm run start:apk  # APK EAS + push remota
 
 Toda la configuración (EAS, Firebase, FCM, pruebas) está en **[docs/PUSH-ANDROID.md](docs/PUSH-ANDROID.md)**.
 
+## Práctica: estado con Context API
+
+En **Solicitudes**, abre **Práctica: Gestor con Context API** para registrar y eliminar solicitudes. El formulario y la lista comparten el estado de `SolicitudesContext`, así que el total y la lista se actualizan automáticamente. El estado vive en memoria y se reinicia al cerrar la app.
+
+Para probarlo en web: `npm run web`. También puedes usar Expo Go con `npm start` o el APK de desarrollo con `npm run start:apk`.
+
+Para las evidencias, captura: (1) la lista vacía con total 0, (2) una solicitud agregada con el total actualizado y (3) la lista después de eliminarla, con el total actualizado.
+
 ## Estructura
 
 ```

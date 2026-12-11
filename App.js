@@ -13,6 +13,7 @@ import InicioScreen from './src/screens/inicioScreen';
 import TrabajosScreen from './src/screens/trabajosScreen';
 import ReportesScreen from './src/screens/reportesScreen';
 import SolicitudScreen from './src/screens/solicitudScreen';
+import GestorSolicitudesScreen from './src/screens/GestorSolicitudesScreen';
 import AvisosScreen from './src/screens/avisosScreen';
 import PerfilScreen from './src/screens/perfilScreen';
 import UbicacionScreen from './src/screens/ubicacionScreen';
@@ -267,8 +268,12 @@ export default function App() {
                     onAgregarTrabajo={agregarTrabajoDesdeSolicitud}
                     onActualizarTrabajo={actualizarTrabajo}
                     onAbrirPractica={() => abrirPractica(RUTAS.ACELEROMETRO, RUTAS.SOLICITUDES)}
+                    onAbrirGestorSolicitudes={() => setPantallaActual(RUTAS.GESTOR_SOLICITUDES)}
                 />
             );
+            break;
+        case RUTAS.GESTOR_SOLICITUDES:
+            pantalla = <GestorSolicitudesScreen onVolver={() => setPantallaActual(RUTAS.SOLICITUDES)} />;
             break;
         case RUTAS.AVISOS:
             pantalla = (

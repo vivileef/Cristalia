@@ -28,6 +28,7 @@ export default function SolicitudScreen({
     onAgregarTrabajo,
     onActualizarTrabajo,
     onAbrirPractica,
+    onAbrirGestorSolicitudes,
 }) {
     const [filtro, setFiltro] = useState('todos');
     const [cliente, setCliente] = useState('');
@@ -126,6 +127,11 @@ export default function SolicitudScreen({
         <View style={styles.pantalla}>
             <CabeceraMarca titulo="Solicitudes" subtitulo="Cotiza y revisa tus trabajos." />
             <ContenedorScroll>
+                <Boton
+                    texto="Práctica: Gestor con Context API"
+                    variante="secundario"
+                    onPress={onAbrirGestorSolicitudes}
+                />
                 <View style={styles.cotizacionUnificada}>
                     <BannerCotizacion variante="encabezado" />
                     <View style={styles.formularioCuerpo}>

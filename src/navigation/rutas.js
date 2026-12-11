@@ -2,6 +2,7 @@
 export const RUTAS = {
     INICIO: 'inicio',
     SOLICITUDES: 'solicitudes',
+    GESTOR_SOLICITUDES: 'gestorSolicitudes',
     TRABAJOS: 'trabajos',
     REPORTES: 'reportes',
     AVISOS: 'avisos',
