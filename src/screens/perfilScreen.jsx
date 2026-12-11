@@ -83,16 +83,6 @@ export default function PerfilScreen({ trabajos = [], onCerrarSesion, onAbrirPra
                     />
                 </View>
             </View>
-            <View style={styles.filaAcciones}>
-                <View style={styles.botonAccion}>
-                    <Boton
-                        texto="Notificaciones push"
-                        variante="secundario"
-                        onPress={() => onAbrirPractica?.('notificacionesPush')}
-                    />
-                </View>
-            </View>
-
             <View style={styles.zonaBoton}>
                 <Boton texto="Cerrar sesión" onPress={cerrarSesion} />
             </View>

@@ -37,7 +37,6 @@ import {
     siguienteReferencia,
     trabajosIniciales,
 } from './src/data/datosGrupo';
-import { avisosIniciales } from './src/data/datosUsuario';
 import {
     calcularResumenTrabajos,
     fechaIsoLocal,
@@ -168,6 +167,13 @@ export default function App() {
                 cliente: trabajoSimple.cliente,
                 descripcion: trabajoSimple.descripcion,
                 material: trabajoSimple.material,
+                ...(Array.isArray(trabajoSimple.materiales) ? { materiales: trabajoSimple.materiales } : {}),
+                ...(Number.isFinite(Number(trabajoSimple.costoMateriales))
+                    ? { costoMateriales: Number(trabajoSimple.costoMateriales) }
+                    : {}),
+                ...(Number.isFinite(Number(trabajoSimple.manoObra))
+                    ? { manoObra: Number(trabajoSimple.manoObra) }
+                    : {}),
                 total: trabajoSimple.total,
                 pagado: trabajoSimple.pagado ?? 0,
                 estado: trabajoSimple.estado || 'cotizado',
@@ -287,12 +293,7 @@ export default function App() {
             pantalla = <GestorSolicitudesScreen onVolver={() => setPantallaActual(RUTAS.SOLICITUDES)} />;
             break;
         case RUTAS.AVISOS:
-            pantalla = (
-                <AvisosScreen
-                    avisosIniciales={avisosIniciales}
-                    onAbrirNotificacionesPush={() => setPantallaActual(RUTAS.NOTIFICACIONES)}
-                />
-            );
+            pantalla = <AvisosScreen trabajos={trabajos} />;
             break;
         case RUTAS.PERFIL:
             pantalla = (
@@ -303,7 +304,6 @@ export default function App() {
                         const map = {
                             ubicacion: RUTAS.UBICACION,
                             acelerometro: RUTAS.ACELEROMETRO,
-                            notificacionesPush: RUTAS.NOTIFICACIONES,
                         };
                         abrirPractica(map[p] ?? RUTAS.PERFIL, RUTAS.PERFIL);
                     }}

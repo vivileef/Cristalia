@@ -1,20 +1,56 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { CabeceraMarca } from '../components/cabecera';
 import { ContenedorScroll } from '../components/contenedorScroll';
+import { formatearUsd } from '../data/datosGrupo';
 import { colores } from '../theme/colores';
-import Boton from '../components/Boton';
 import { estilosComunes } from '../theme/estilosComunes';
 import { fuentes } from '../theme/tipografia';
 
-export default function AvisosScreen({ avisosIniciales, onAbrirNotificacionesPush }) {
-    const [avisos, setAvisos] = useState(avisosIniciales);
+export default function AvisosScreen({ trabajos = [] }) {
+    const avisos = useMemo(
+        () =>
+            trabajos.flatMap((trabajo) =>
+                (trabajo.historial ?? []).flatMap((evento, index) => {
+                    const tituloEvento = evento?.titulo;
+                    if (typeof tituloEvento !== 'string') return [];
+
+                    const esSolicitud = tituloEvento === 'Cotización creada';
+                    const esPago =
+                        tituloEvento.startsWith('Pago recibido') ||
+                        tituloEvento.startsWith('Anticipo recibido');
+                    const esActualizacion =
+                        tituloEvento === 'Solicitud actualizada' ||
+                        tituloEvento === 'Instalación completada';
+
+                    if (!esSolicitud && !esPago && !esActualizacion) return [];
+
+                    const referencia = trabajo.referencia ?? 'Trabajo';
+                    const titulo = esSolicitud
+                        ? `Solicitud registrada · ${referencia}`
+                        : esPago
+                          ? `Pago registrado · ${referencia}`
+                          : `${tituloEvento} · ${referencia}`;
+
+                    return [{
+                        id: `${trabajo.id}-${evento.id ?? `${tituloEvento}-${evento.fecha}-${index}`}`,
+                        titulo,
+                        cuerpo: esSolicitud
+                            ? `${trabajo.cliente}: cotización por ${formatearUsd(trabajo.total)}.`
+                            : evento.detalle ?? '',
+                        fecha: evento.fecha ?? trabajo.fechaLabel ?? '',
+                    }];
+                }),
+            ),
+        [trabajos],
+    );
+    const [avisosLeidos, setAvisosLeidos] = useState(() => new Set());
 
     const marcarLeido = (id) => {
-        setAvisos((prev) => prev.map((a) => (a.id === id ? { ...a, leido: true } : a)));
+        setAvisosLeidos((prev) => new Set(prev).add(id));
     };
 
-    const noLeidos = avisos.filter((a) => !a.leido).length;
+    const noLeidos = avisos.filter((aviso) => !avisosLeidos.has(aviso.id)).length;
 
     const subtitulo =
         (noLeidos > 0 ? `${noLeidos} sin leer · ` : '') + 'Recordatorios y novedades del taller.';
@@ -35,20 +71,21 @@ export default function AvisosScreen({ avisosIniciales, onAbrirNotificacionesPus
                 <Pressable
                     key={aviso.id}
                     onPress={() => marcarLeido(aviso.id)}
-                    style={[estilosComunes.tarjeta, styles.tarjetaAviso, !aviso.leido && styles.tarjetaNueva]}
+                    style={[
+                        estilosComunes.tarjeta,
+                        styles.tarjetaAviso,
+                        !avisosLeidos.has(aviso.id) && styles.tarjetaNueva,
+                    ]}
                 >
                     <View style={styles.filaTitulo}>
                         <Text style={styles.tituloAviso}>{aviso.titulo}</Text>
-                        {!aviso.leido ? <View style={styles.punto} /> : null}
+                        {!avisosLeidos.has(aviso.id) ? <View style={styles.punto} /> : null}
                     </View>
                     <Text style={styles.cuerpo}>{aviso.cuerpo}</Text>
                     <Text style={styles.fecha}>{aviso.fecha}</Text>
                 </Pressable>
             ))}
 
-            <View style={styles.zonaPush}>
-                <Boton texto="Configurar notificaciones push" variante="secundario" onPress={onAbrirNotificacionesPush} />
-            </View>
             </ContenedorScroll>
         </View>
     );
@@ -93,10 +130,6 @@ const styles = StyleSheet.create({
         fontSize: 12,
         color: colores.textoSuave,
         marginTop: 10,
-    },
-    zonaPush: {
-        width: '100%',
-        marginTop: 8,
     },
     vacio: { gap: 8 },
     vacioTitulo: {

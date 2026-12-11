@@ -1,20 +1,20 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useRef } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, TextInput, Image } from 'react-native';
 import { colores, estadoTrabajo } from '../theme/colores';
-import { materiales, formatearMoneda, siguienteEstado } from '../data/datosPractica';
-import { saldoPendiente } from '../data/datosGrupo';
+import { siguienteEstado } from '../data/datosPractica';
+import { formatearUsd, saldoPendiente } from '../data/datosGrupo';
 import { estilosComunes } from '../theme/estilosComunes';
 import { CabeceraMarca } from '../components/cabecera';
 import { ContenedorScroll } from '../components/contenedorScroll';
 import { BannerCotizacion } from '../components/bannerCotizacion';
 import { fuentes } from '../theme/tipografia';
-import { calcularTotalCotizacion } from '../utils/cotizacion';
 import Boton from '../components/Boton';
 import { abrirCamara, abrirGaleria } from '../utils/imagenes';
 import { formatearCoordenadas, formatearPrecision, obtenerUbicacionActual } from '../utils/ubicacion';
 import { notificarSolicitudRegistrada } from '../utils/notificaciones';
 import { claveCliente } from '../utils/clientes';
 import { fechaIsoLocal } from '../utils/resumenFinanciero';
+import { parsearImporte, redondearDinero } from '../utils/importe';
 
 const FILTROS = [
     { clave: 'todos', label: 'Todos' },
@@ -29,13 +29,15 @@ export default function SolicitudScreen({
     onActualizarTrabajo,
     onAbrirPractica,
 }) {
+    const scrollRef = useRef(null);
     const [filtro, setFiltro] = useState('todos');
+    const [editandoId, setEditandoId] = useState(null);
     const [cliente, setCliente] = useState('');
     const [descripcion, setDescripcion] = useState('');
-    const [ancho, setAncho] = useState('');
-    const [alto, setAlto] = useState('');
-    const [materialId, setMaterialId] = useState(materiales[0].id);
-    const [totalMostrado, setTotalMostrado] = useState(null);
+    const [nombreMaterial, setNombreMaterial] = useState('');
+    const [costoMaterial, setCostoMaterial] = useState('');
+    const [materialesCotizacion, setMaterialesCotizacion] = useState([]);
+    const [manoObra, setManoObra] = useState('0');
     const [aviso, setAviso] = useState('');
     const [fotoReferencia, setFotoReferencia] = useState(null);
     const [ubicacionSitio, setUbicacionSitio] = useState(null);
@@ -46,15 +48,75 @@ export default function SolicitudScreen({
         return trabajos.filter((t) => t.estado === filtro);
     }, [filtro, trabajos]);
 
-    const onCalcular = () => {
-        const r = calcularTotalCotizacion(ancho, alto, materialId);
-        if (!r) {
-            setTotalMostrado(null);
-            setAviso('Ingresa ancho y alto válidos (metros).');
+    const subtotalMateriales = redondearDinero(
+        materialesCotizacion.reduce((subtotal, material) => subtotal + material.costo, 0),
+    );
+    const manoObraTotal = parsearImporte(manoObra);
+    const totalCotizacion = redondearDinero(subtotalMateriales + (manoObraTotal ?? 0));
+
+    const agregarMaterial = () => {
+        const nombre = nombreMaterial.trim();
+        const costo = parsearImporte(costoMaterial);
+        if (!nombre) {
+            setAviso('Escribe el nombre del material.');
             return;
         }
-        setTotalMostrado(r.total);
-        setAviso(`Total calculado: ${formatearMoneda(r.total)}`);
+        if (costo === null || costo <= 0) {
+            setAviso('Ingresa un costo válido mayor que cero para el material.');
+            return;
+        }
+        setMaterialesCotizacion((prev) => [
+            ...prev,
+            { id: `${Date.now()}-${prev.length}`, nombre, costo },
+        ]);
+        setNombreMaterial('');
+        setCostoMaterial('');
+        setAviso('');
+    };
+
+    const limpiarFormulario = () => {
+        setEditandoId(null);
+        setCliente('');
+        setDescripcion('');
+        setNombreMaterial('');
+        setCostoMaterial('');
+        setMaterialesCotizacion([]);
+        setManoObra('0');
+        setFotoReferencia(null);
+        setUbicacionSitio(null);
+    };
+
+    const editarTrabajo = (trabajo) => {
+        const manoObraExistente = Number(trabajo.manoObra) || 0;
+        const costoMaterialesExistente = Number.isFinite(Number(trabajo.costoMateriales))
+            ? Number(trabajo.costoMateriales)
+            : Math.max(0, Number(trabajo.total) - manoObraExistente);
+        const materialesExistentes =
+            Array.isArray(trabajo.materiales) && trabajo.materiales.length > 0
+                ? trabajo.materiales.map((material, index) => ({
+                      id: `${trabajo.id}-${index}`,
+                      nombre: material.nombre,
+                      costo: parsearImporte(material.costo) ?? 0,
+                  }))
+                : [
+                      {
+                          id: `${trabajo.id}-material`,
+                          nombre: trabajo.material || trabajo.vidrio || trabajo.perfil || 'Material existente',
+                          costo: redondearDinero(costoMaterialesExistente),
+                      },
+                  ];
+
+        setEditandoId(trabajo.id);
+        setCliente(trabajo.cliente || '');
+        setDescripcion(trabajo.descripcion || '');
+        setNombreMaterial('');
+        setCostoMaterial('');
+        setMaterialesCotizacion(materialesExistentes);
+        setManoObra(String(manoObraExistente).replace('.', ','));
+        setFotoReferencia(trabajo.fotoReferencia ?? null);
+        setUbicacionSitio(trabajo.ubicacion ?? null);
+        setAviso(`Editando ${trabajo.referencia || 'solicitud'}.`);
+        scrollRef.current?.scrollTo({ y: 0, animated: true });
     };
 
     const onGuardar = async () => {
@@ -62,42 +124,103 @@ export default function SolicitudScreen({
             setAviso('Escribe el nombre del cliente.');
             return;
         }
-        const r = calcularTotalCotizacion(ancho, alto, materialId);
-        if (!r) {
-            setAviso('Ingresa medidas válidas y pulsa Calcular.');
+        if (materialesCotizacion.length === 0) {
+            setAviso('Agrega al menos un material con su costo.');
+            return;
+        }
+        if (manoObraTotal === null) {
+            setAviso('Ingresa un costo válido para la mano de obra.');
             return;
         }
 
         const nombreCliente = cliente.trim();
+        const materiales = materialesCotizacion.map(({ nombre, costo }) => ({ nombre, costo }));
+        const total = redondearDinero(subtotalMateriales + manoObraTotal);
+
+        if (editandoId) {
+            const trabajoActual = trabajos.find((trabajo) => trabajo.id === editandoId);
+            if (!trabajoActual) {
+                setAviso('No se encontró la solicitud que intentas editar.');
+                limpiarFormulario();
+                return;
+            }
+            const pagado = Number(trabajoActual.pagado) || 0;
+            if (total < pagado) {
+                setAviso(`El nuevo total no puede ser menor a lo ya pagado (${formatearUsd(pagado)}).`);
+                return;
+            }
+            const estado =
+                total === pagado
+                    ? 'cobrado'
+                    : trabajoActual.estado === 'cobrado'
+                      ? 'aprobado'
+                      : trabajoActual.estado;
+            const fecha = new Date().toLocaleDateString('es-EC', {
+                day: 'numeric',
+                month: 'short',
+                year: 'numeric',
+            });
+            try {
+                onActualizarTrabajo(editandoId, {
+                    cliente: nombreCliente,
+                    descripcion: descripcion.trim() || 'Trabajo de vidriería',
+                    material: materiales.map((material) => material.nombre).join(', '),
+                    materiales,
+                    costoMateriales: subtotalMateriales,
+                    manoObra: manoObraTotal,
+                    total,
+                    estado,
+                    fotoReferencia,
+                    ubicacion: ubicacionSitio,
+                    historial: [
+                        {
+                            id: `${Date.now()}-edit`,
+                            fecha,
+                            titulo: 'Solicitud actualizada',
+                            detalle: `Nuevo total: ${formatearUsd(total)}.`,
+                        },
+                        ...(trabajoActual.historial ?? []),
+                    ],
+                });
+            } catch {
+                setAviso('No se pudieron guardar los cambios de la solicitud.');
+                return;
+            }
+            limpiarFormulario();
+            setFiltro('todos');
+            setAviso(`Cambios guardados. Nuevo total: ${formatearUsd(total)}.`);
+            return;
+        }
 
         try {
             onAgregarTrabajo({
                 id: String(Date.now()),
                 cliente: nombreCliente,
                 descripcion: descripcion.trim() || 'Trabajo de vidriería',
-                material: r.material.nombre,
-                total: r.total,
+                material: materiales.map((material) => material.nombre).join(', '),
+                materiales,
+                costoMateriales: subtotalMateriales,
+                manoObra: manoObraTotal,
+                total,
                 pagado: 0,
                 estado: 'cotizado',
                 fecha: fechaIsoLocal(),
                 ...(fotoReferencia ? { fotoReferencia } : {}),
                 ...(ubicacionSitio ? { ubicacion: ubicacionSitio } : {}),
             });
-
-            // Solo tras guardado exitoso (integración grupal — guía §12)
-            await notificarSolicitudRegistrada(nombreCliente);
-
-            setCliente('');
-            setDescripcion('');
-            setAncho('');
-            setAlto('');
-            setFotoReferencia(null);
-            setUbicacionSitio(null);
-            setTotalMostrado(null);
-            setFiltro('cotizado');
-            setAviso(`Guardado: cotización de ${formatearMoneda(r.total)} para ${nombreCliente}.`);
         } catch {
-            setAviso('No se pudo completar el guardado o la notificación.');
+            setAviso('No se pudo guardar la cotización.');
+            return;
+        }
+
+        limpiarFormulario();
+        setFiltro('cotizado');
+        setAviso(`Guardado: cotización de ${formatearUsd(total)} para ${nombreCliente}.`);
+
+        try {
+            await notificarSolicitudRegistrada(nombreCliente);
+        } catch {
+            setAviso(`Cotización guardada por ${formatearUsd(total)}; no se pudo programar el aviso local.`);
         }
     };
 
@@ -107,29 +230,58 @@ export default function SolicitudScreen({
         onActualizarTrabajo(trabajo.id, { estado: nuevo });
     };
 
-    const registrarPago = (trabajo) => {
+    const registrarPago = (trabajo, montoIngresado) => {
         const pendiente = saldoPendiente(trabajo);
         if (pendiente <= 0) {
             setAviso('Este trabajo ya está pagado.');
-            return;
+            return false;
         }
-        const anticipo = Math.round(pendiente / 2);
-        const pagado = trabajo.pagado + anticipo;
+        const monto = parsearImporte(montoIngresado);
+        if (monto === null || monto <= 0) {
+            setAviso('Ingresa un pago válido mayor que cero.');
+            return false;
+        }
+        if (monto > pendiente) {
+            setAviso(`El pago no puede superar el saldo de ${formatearUsd(pendiente)}.`);
+            return false;
+        }
+        const pagado = redondearDinero((Number(trabajo.pagado) || 0) + monto);
+        const saldo = saldoPendiente({ ...trabajo, pagado });
+        const estado = saldo === 0 ? 'cobrado' : trabajo.estado === 'cotizado' ? 'aprobado' : trabajo.estado;
+        const fecha = new Date().toLocaleDateString('es-EC', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+        });
+        const historial = [
+            {
+                id: String(Date.now()),
+                fecha,
+                titulo: `Pago recibido · ${formatearUsd(monto)}`,
+                detalle: `Saldo pendiente: ${formatearUsd(saldo)}.`,
+            },
+            ...(trabajo.historial ?? []),
+        ];
         onActualizarTrabajo(trabajo.id, {
             pagado,
-            estado: pagado >= trabajo.total ? 'cobrado' : trabajo.estado,
+            estado,
+            historial,
         });
-        setAviso(`Pago registrado: ${formatearMoneda(anticipo)}`);
+        setFiltro('todos');
+        setAviso(`Pago de ${formatearUsd(monto)} registrado. Saldo pendiente: ${formatearUsd(saldo)}.`);
+        return true;
     };
 
     return (
         <View style={styles.pantalla}>
             <CabeceraMarca titulo="Solicitudes" subtitulo="Cotiza y revisa tus trabajos." />
-            <ContenedorScroll>
+            <ContenedorScroll scrollRef={scrollRef}>
                 <View style={styles.cotizacionUnificada}>
                     <BannerCotizacion variante="encabezado" />
                     <View style={styles.formularioCuerpo}>
-                        <Text style={styles.formTitulo}>Nueva cotización</Text>
+                        <Text style={styles.formTitulo}>
+                            {editandoId ? 'Editar solicitud' : 'Nueva cotización'}
+                        </Text>
                 <Text style={estilosComunes.etiquetaInput}>Cliente</Text>
                 <TextInput style={estilosComunes.input} value={cliente} onChangeText={setCliente} placeholder="Nombre" />
                 {clientesGuardados.length > 0 ? (
@@ -229,47 +381,79 @@ export default function SolicitudScreen({
                     </View>
                 </View>
 
-                <View style={styles.fila}>
-                    <View style={styles.mitad}>
-                        <Text style={estilosComunes.etiquetaInput}>Ancho (m)</Text>
-                        <TextInput style={estilosComunes.input} value={ancho} onChangeText={setAncho} keyboardType="decimal-pad" placeholder="2.0" />
-                    </View>
-                    <View style={styles.mitad}>
-                        <Text style={estilosComunes.etiquetaInput}>Alto (m)</Text>
-                        <TextInput style={estilosComunes.input} value={alto} onChangeText={setAlto} keyboardType="decimal-pad" placeholder="1.2" />
-                    </View>
+                <Text style={estilosComunes.etiquetaInput}>Materiales</Text>
+                <Text style={styles.ayudaMaterial}>Agrega cada material y su costo total.</Text>
+                <TextInput
+                    style={estilosComunes.input}
+                    value={nombreMaterial}
+                    onChangeText={setNombreMaterial}
+                    placeholder="Nombre del material"
+                />
+                <View style={styles.filaAgregarMaterial}>
+                    <TextInput
+                        style={[estilosComunes.input, styles.entradaCosto]}
+                        value={costoMaterial}
+                        onChangeText={setCostoMaterial}
+                        keyboardType="decimal-pad"
+                        placeholder="Costo (USD)"
+                    />
+                    <Boton texto="Agregar material" variante="secundario" onPress={agregarMaterial} />
                 </View>
-
-                <Text style={estilosComunes.etiquetaInput}>Material</Text>
-                <View style={styles.filaMateriales}>
-                    {materiales.map((m) => (
+                {materialesCotizacion.map((material) => (
+                    <View key={material.id} style={styles.filaMaterial}>
+                        <View style={styles.infoMaterial}>
+                            <Text style={styles.nombreMaterial}>{material.nombre}</Text>
+                            <Text style={styles.costoMaterial}>{formatearUsd(material.costo)}</Text>
+                        </View>
                         <TouchableOpacity
-                            key={m.id}
                             activeOpacity={0.7}
-                            style={[styles.opcionMaterial, materialId === m.id && styles.opcionMaterialActiva]}
-                            onPress={() => {
-                                setMaterialId(m.id);
-                                setTotalMostrado(null);
-                            }}
+                            onPress={() =>
+                                setMaterialesCotizacion((prev) => prev.filter((item) => item.id !== material.id))
+                            }
+                            accessibilityRole="button"
+                            accessibilityLabel={`Quitar ${material.nombre}`}
                         >
-                            <Text style={styles.opcionTexto}>{m.nombre}</Text>
+                            <Text style={styles.quitarMaterial}>Quitar</Text>
                         </TouchableOpacity>
-                    ))}
-                </View>
+                    </View>
+                ))}
 
-                {totalMostrado != null ? (
-                    <Text style={styles.totalCalc}>Total: {formatearMoneda(totalMostrado)}</Text>
+                <Text style={estilosComunes.etiquetaInput}>Mano de obra (USD)</Text>
+                <TextInput
+                    style={estilosComunes.input}
+                    value={manoObra}
+                    onChangeText={setManoObra}
+                    keyboardType="decimal-pad"
+                    placeholder="0,00"
+                />
+                {manoObraTotal === null ? (
+                    <Text style={styles.errorImporte}>Ingresa un monto válido, por ejemplo 25,50.</Text>
                 ) : null}
+                <View style={styles.resumenCotizacion}>
+                    <FilaImporte label="Materiales" valor={formatearUsd(subtotalMateriales)} />
+                    <FilaImporte label="Mano de obra" valor={formatearUsd(manoObraTotal ?? 0)} />
+                    <View style={estilosComunes.separador} />
+                    <FilaImporte label="Total cotización" valor={formatearUsd(totalCotizacion)} fuerte />
+                </View>
 
                 {aviso ? <Text style={styles.aviso}>{aviso}</Text> : null}
 
                 <View style={styles.filaBotones}>
                     <View style={styles.colBoton}>
-                        <Boton texto="Calcular" variante="secundario" onPress={onCalcular} />
+                        <Boton texto={editandoId ? 'Guardar cambios' : 'Guardar cotización'} onPress={onGuardar} />
                     </View>
-                    <View style={styles.colBoton}>
-                        <Boton texto="Guardar" onPress={onGuardar} />
-                    </View>
+                    {editandoId ? (
+                        <View style={styles.colBoton}>
+                            <Boton
+                                texto="Cancelar edición"
+                                variante="secundario"
+                                onPress={() => {
+                                    limpiarFormulario();
+                                    setAviso('');
+                                }}
+                            />
+                        </View>
+                    ) : null}
                 </View>
                     </View>
                 </View>
@@ -288,14 +472,22 @@ export default function SolicitudScreen({
             </View>
 
             {lista.map((t) => (
-                <TarjetaTrabajo key={t.id} trabajo={t} onAvanzar={() => avanzarEstado(t)} onPago={() => registrarPago(t)} />
+                <TarjetaTrabajo
+                    key={t.id}
+                    trabajo={t}
+                    onEditar={() => editarTrabajo(t)}
+                    onAvanzar={() => avanzarEstado(t)}
+                    onPago={(monto) => registrarPago(t, monto)}
+                />
             ))}
             </ContenedorScroll>
         </View>
     );
 }
 
-function TarjetaTrabajo({ trabajo: t, onAvanzar, onPago }) {
+function TarjetaTrabajo({ trabajo: t, onEditar, onAvanzar, onPago }) {
+    const [montoPago, setMontoPago] = useState('');
+    const [errorPago, setErrorPago] = useState('');
     const est = estadoTrabajo[t.estado];
     const pendiente = saldoPendiente(t);
     const puedeAvanzar = t.estado !== 'cobrado';
@@ -316,21 +508,66 @@ function TarjetaTrabajo({ trabajo: t, onAvanzar, onPago }) {
                 <Text style={[styles.badgeTexto, { color: est.color }]}>{est.etiqueta}</Text>
             </View>
             <Text style={styles.montos}>
-                Total {formatearMoneda(t.total)} · Saldo {formatearMoneda(pendiente)}
+                Total {formatearUsd(t.total)} · Saldo {formatearUsd(pendiente)}
             </Text>
 
             <View style={styles.filaBotones}>
+                <View style={styles.colBoton}>
+                    <Boton texto="Editar solicitud" variante="secundario" onPress={onEditar} />
+                </View>
                 {puedeAvanzar && sig ? (
                     <View style={styles.colBoton}>
                         <Boton texto={`→ ${sig.etiqueta}`} variante="secundario" onPress={onAvanzar} />
                     </View>
                 ) : null}
-                {pendiente > 0 ? (
-                    <View style={styles.colBoton}>
-                        <Boton texto="Registrar pago" onPress={onPago} />
-                    </View>
-                ) : null}
             </View>
+            {pendiente > 0 ? (
+                <View style={styles.bloquePago}>
+                    <Text style={styles.saldoPago}>Saldo por cobrar: {formatearUsd(pendiente)}</Text>
+                    <View style={styles.filaPago}>
+                        <TextInput
+                            style={styles.entradaPago}
+                            value={montoPago}
+                            onChangeText={(valor) => {
+                                setMontoPago(valor);
+                                setErrorPago('');
+                            }}
+                            keyboardType="decimal-pad"
+                            placeholder={`Abono (máx. ${formatearUsd(pendiente)})`}
+                        />
+                        <View style={styles.botonPago}>
+                            <Boton
+                                texto="Registrar pago"
+                                onPress={() => {
+                                    const monto = parsearImporte(montoPago);
+                                    if (monto === null || monto <= 0) {
+                                        setErrorPago('Ingresa un monto mayor que cero.');
+                                        return;
+                                    }
+                                    if (monto > pendiente) {
+                                        setErrorPago(`No puede superar ${formatearUsd(pendiente)}.`);
+                                        return;
+                                    }
+                                    if (onPago(montoPago)) {
+                                        setMontoPago('');
+                                        setErrorPago('');
+                                    }
+                                }}
+                            />
+                        </View>
+                    </View>
+                    {errorPago ? <Text style={styles.errorPago}>{errorPago}</Text> : null}
+                </View>
+            ) : null}
+        </View>
+    );
+}
+
+function FilaImporte({ label, valor, fuerte }) {
+    return (
+        <View style={estilosComunes.filaDato}>
+            <Text style={[styles.importeLabel, fuerte && styles.importeFuerte]}>{label}</Text>
+            <Text style={[styles.importeValor, fuerte && styles.importeValorFuerte]}>{valor}</Text>
         </View>
     );
 }
@@ -354,42 +591,110 @@ const styles = StyleSheet.create({
         marginBottom: 8,
         color: colores.texto,
     },
-    fila: {
-        flexDirection: 'row',
-        width: '100%',
-    },
-    mitad: {
-        flex: 1,
-        marginRight: 8,
-    },
-    filaMateriales: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
+    ayudaMaterial: {
+        fontSize: 13,
+        color: colores.textoSuave,
         marginBottom: 8,
     },
-    opcionMaterial: {
-        paddingVertical: 10,
-        paddingHorizontal: 12,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: colores.borde,
-        marginRight: 8,
+    filaAgregarMaterial: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        marginTop: 8,
+        marginBottom: 8,
+    },
+    entradaCosto: {
+        flex: 1,
+    },
+    filaMaterial: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
+        padding: 12,
         marginBottom: 8,
         backgroundColor: colores.fondo,
+        borderRadius: 10,
     },
-    opcionMaterialActiva: {
-        borderColor: colores.primario,
-        backgroundColor: colores.primarioClaro,
+    infoMaterial: {
+        flex: 1,
+        gap: 4,
     },
-    opcionTexto: {
-        fontSize: 13,
+    nombreMaterial: {
+        fontSize: 14,
+        fontWeight: '600',
         color: colores.texto,
     },
-    totalCalc: {
+    costoMaterial: {
+        fontSize: 13,
+        color: colores.textoSuave,
+    },
+    quitarMaterial: {
+        color: colores.advertencia,
+        fontSize: 13,
+        fontWeight: '600',
+    },
+    resumenCotizacion: {
+        gap: 8,
+        padding: 14,
+        marginVertical: 12,
+        borderRadius: 12,
+        backgroundColor: colores.fondo,
+    },
+    importeLabel: {
+        flex: 1,
+        fontSize: 14,
+        color: colores.textoSuave,
+    },
+    importeValor: {
+        fontSize: 14,
+        color: colores.texto,
+    },
+    importeFuerte: {
         fontSize: 16,
         fontWeight: '700',
-        color: colores.exito,
-        marginBottom: 8,
+        color: colores.texto,
+    },
+    importeValorFuerte: {
+        fontSize: 17,
+        fontWeight: '700',
+        color: colores.marca,
+    },
+    errorImporte: {
+        color: colores.advertencia,
+        fontSize: 13,
+        marginTop: 6,
+    },
+    bloquePago: {
+        gap: 8,
+        marginTop: 12,
+    },
+    saldoPago: {
+        fontSize: 13,
+        color: colores.textoSuave,
+    },
+    filaPago: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+    },
+    entradaPago: {
+        flex: 1,
+        minHeight: 48,
+        paddingHorizontal: 12,
+        borderWidth: 1,
+        borderColor: colores.borde,
+        borderRadius: 10,
+        backgroundColor: colores.tarjeta,
+        color: colores.texto,
+        fontSize: 14,
+    },
+    botonPago: {
+        flex: 1,
+    },
+    errorPago: {
+        fontSize: 12,
+        color: colores.advertencia,
     },
     aviso: {
         fontSize: 14,

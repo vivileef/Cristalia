@@ -2,11 +2,12 @@ import { View, ScrollView, StyleSheet } from 'react-native';
 import { colores } from '../theme/colores';
 import { useLayout } from '../theme/useLayout';
 
-export function ContenedorScroll({ children, style, contentStyle }) {
+export function ContenedorScroll({ children, style, contentStyle, scrollRef }) {
     const { padding } = useLayout();
 
     return (
         <ScrollView
+            ref={scrollRef}
             style={styles.scroll}
             contentContainerStyle={[
                 styles.contenido,

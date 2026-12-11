@@ -18,10 +18,21 @@ export function periodoReportePorDefecto(fecha = new Date()) {
     };
 }
 
+export function esFechaIso(fechaIso) {
+    const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fechaIso || '');
+    if (!partes) return false;
+    const anio = Number(partes[1]);
+    const mes = Number(partes[2]);
+    const dia = Number(partes[3]);
+    const d = new Date(anio, mes - 1, dia, 12);
+    if (d.getFullYear() !== anio || d.getMonth() !== mes - 1 || d.getDate() !== dia) return false;
+    return true;
+}
+
 function parseIso(fechaIso) {
-    if (!fechaIso) return null;
-    const d = new Date(`${fechaIso}T12:00:00`);
-    return Number.isNaN(d.getTime()) ? null : d;
+    if (!esFechaIso(fechaIso)) return null;
+    const [anio, mes, dia] = fechaIso.split('-').map(Number);
+    return new Date(anio, mes - 1, dia, 12);
 }
 
 export function formatearFechaCorta(fechaIso) {
@@ -65,10 +76,12 @@ export function calcularResumenTrabajos(trabajos, desdeIso, hastaIso) {
         cotizado += Number(t.total) || 0;
         cobrado += Number(t.pagado) || 0;
         filas.push({
-            ref: t.referencia,
+            fecha: t.fecha,
+            ref: t.referencia || t.id || 'Sin referencia',
             cliente: t.cliente,
             estado: t.estado,
-            total: t.total,
+            total: Number(t.total) || 0,
+            pagado: Number(t.pagado) || 0,
             saldo: saldoPendiente(t),
         });
     }

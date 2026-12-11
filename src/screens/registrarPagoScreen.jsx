@@ -5,20 +5,25 @@ import { ContenedorScroll } from '../components/contenedorScroll';
 import { colores } from '../theme/colores';
 import { estilosComunes } from '../theme/estilosComunes';
 import { formatearUsd, saldoPendiente } from '../data/datosGrupo';
+import { parsearImporte } from '../utils/importe';
 
 export default function RegistrarPagoScreen({ trabajo, onVolver, onConfirmar }) {
     const saldo = saldoPendiente(trabajo);
-    const [monto, setMonto] = useState(String(Math.min(saldo, 195.6).toFixed(2)).replace('.', ','));
+    const [monto, setMonto] = useState('');
     const [metodo, setMetodo] = useState('Transferencia');
 
     const confirmar = () => {
-        const valor = parseFloat(String(monto).replace(',', '.'));
-        if (!valor || valor <= 0) {
+        const valor = parsearImporte(monto);
+        if (valor === null || valor <= 0) {
             Alert.alert('Monto inválido', 'Ingresa un valor mayor a cero.');
             return;
         }
-        if (valor > saldo + 0.01) {
+        if (valor > saldo) {
             Alert.alert('Monto excedido', `El saldo pendiente es ${formatearUsd(saldo)}.`);
+            return;
+        }
+        if (!metodo.trim()) {
+            Alert.alert('Forma de pago requerida', 'Indica cómo se recibió el pago.');
             return;
         }
         onConfirmar({ monto: valor, metodo });
@@ -41,7 +46,10 @@ export default function RegistrarPagoScreen({ trabajo, onVolver, onConfirmar }) 
                         value={monto}
                         onChangeText={setMonto}
                         keyboardType="decimal-pad"
+                        placeholder="Ingresa el pago"
+                        placeholderTextColor={colores.textoSuave}
                     />
+                    <Text style={styles.ayuda}>Saldo pendiente: {formatearUsd(saldo)}. El pago no puede superarlo.</Text>
                 </View>
                 <View style={styles.campo}>
                     <Text style={styles.etiqueta}>Forma de pago</Text>
@@ -59,6 +67,7 @@ const styles = StyleSheet.create({
     pantalla: { flex: 1, backgroundColor: colores.fondo },
     campo: { gap: 8 },
     etiqueta: { fontSize: 14, fontWeight: '600', color: colores.texto },
+    ayuda: { fontSize: 13, color: colores.textoSuave, lineHeight: 19 },
     entrada: {
         backgroundColor: colores.tarjeta,
         borderWidth: 1,

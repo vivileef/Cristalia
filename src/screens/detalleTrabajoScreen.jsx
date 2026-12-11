@@ -39,11 +39,27 @@ export default function DetalleTrabajoScreen({ trabajo, onVolver, onRegistrarPag
                     <Fila label="Saldo por cobrar" valor={formatearUsd(saldo)} fuerte />
                 </View>
 
+                {Array.isArray(trabajo.materiales) ? (
+                    <View style={estilosComunes.tarjeta}>
+                        <Text style={styles.seccion}>Desglose de costos</Text>
+                        {trabajo.materiales.map((material, index) => (
+                            <Fila
+                                key={`${material.nombre}-${index}`}
+                                label={material.nombre}
+                                valor={formatearUsd(material.costo)}
+                            />
+                        ))}
+                        <Fila label="Mano de obra" valor={formatearUsd(trabajo.manoObra)} />
+                    </View>
+                ) : null}
+
                 <View style={styles.bloque}>
-                    <Pressable style={estilosComunes.botonPrimario} onPress={() => onRegistrarPago(trabajo.id)}>
-                        <Ionicons name="cash-outline" size={21} color="#fff" />
-                        <Text style={estilosComunes.textoBotonPrimario}>Registrar pago</Text>
-                    </Pressable>
+                    {saldo > 0 ? (
+                        <Pressable style={estilosComunes.botonPrimario} onPress={() => onRegistrarPago(trabajo.id)}>
+                            <Ionicons name="cash-outline" size={21} color="#fff" />
+                            <Text style={estilosComunes.textoBotonPrimario}>Registrar pago</Text>
+                        </Pressable>
+                    ) : null}
                     {yaInstalado ? (
                         <View style={[estilosComunes.botonSecundario, styles.botonInactivo]}>
                             <Ionicons name="checkmark-circle" size={21} color={colores.textoSuave} />
@@ -86,8 +102,8 @@ export default function DetalleTrabajoScreen({ trabajo, onVolver, onRegistrarPag
                 {historial.length > 0 ? (
                     <View style={styles.bloque}>
                         <Text style={styles.seccion}>Historia del trabajo</Text>
-                        {historial.map((ev) => (
-                            <View key={`${ev.fecha}-${ev.titulo}`} style={styles.evento}>
+                        {historial.map((ev, index) => (
+                            <View key={ev.id || `${ev.fecha}-${ev.titulo}-${index}`} style={styles.evento}>
                                 <View style={styles.punto} />
                                 <View style={styles.eventoInfo}>
                                     <Text style={styles.eventoFecha}>{ev.fecha}</Text>
