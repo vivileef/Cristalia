@@ -1,28 +1,46 @@
 import { useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colores } from '../theme/colores';
 import { estilosComunes } from '../theme/estilosComunes';
 import { fuentes } from '../theme/tipografia';
-import { CREDENCIALES_DEMO } from '../constants/credencialesDemo';
-import { validarLogin } from '../utils/validarLogin';
 
-export default function LoginScreen({ onLogin }) {
+export default function LoginScreen({ onLogin, mensajeErrorInicial = '' }) {
+    const [modoRegistro, setModoRegistro] = useState(false);
+    const [nombre, setNombre] = useState('');
     const [correo, setCorreo] = useState('');
     const [clave, setClave] = useState('');
-    const [mensajeError, setMensajeError] = useState(null);
+    const [confirmacionClave, setConfirmacionClave] = useState('');
+    const [mensajeError, setMensajeError] = useState(mensajeErrorInicial);
+    const [cargando, setCargando] = useState(false);
 
-    const limpiarError = () => {
-        if (mensajeError) setMensajeError(null);
-    };
+    const autenticar = async () => {
+        setMensajeError('');
 
-    const iniciarSesion = () => {
-        const resultado = validarLogin(correo, clave);
-        if (!resultado.valido) {
-            setMensajeError(resultado.mensaje);
+        if (modoRegistro && clave !== confirmacionClave) {
+            setMensajeError('Las contraseñas no coinciden.');
             return;
         }
-        setMensajeError(null);
-        onLogin();
+
+        setCargando(true);
+        try {
+            await onLogin({
+                modoRegistro,
+                nombre: nombre.trim(),
+                correo: correo.trim(),
+                clave,
+            });
+        } catch (error) {
+            const mensaje =
+                error instanceof Error ? error.message : 'No se pudo completar la autenticación.';
+            setMensajeError(mensaje);
+        } finally {
+            setCargando(false);
+        }
+    };
+
+    const cambiarModo = () => {
+        setModoRegistro((actual) => !actual);
+        setMensajeError('');
     };
 
     return (
@@ -31,21 +49,40 @@ export default function LoginScreen({ onLogin }) {
                 <View style={styles.logoWrap}>
                     <Text style={styles.logo}>C</Text>
                 </View>
-                <Text style={styles.titulo}>Cristalia</Text>
+                <Text style={styles.titulo}>Cristalia Equipo</Text>
                 <Text style={styles.subtitulo}>
                     Gestión de cotizaciones y trabajos para talleres de vidrio templado
                 </Text>
             </View>
 
             <View style={styles.form}>
+                <Text style={styles.tituloFormulario}>
+                    {modoRegistro ? 'Crear cuenta del taller' : 'Iniciar sesión'}
+                </Text>
+
+                {modoRegistro ? (
+                    <>
+                        <Text style={styles.etiqueta}>Nombre</Text>
+                        <TextInput
+                            accessibilityLabel="Nombre"
+                            style={styles.input}
+                            value={nombre}
+                            onChangeText={setNombre}
+                            placeholder="Tu nombre"
+                            placeholderTextColor={colores.textoSuave}
+                            autoCapitalize="words"
+                            autoComplete="name"
+                            returnKeyType="next"
+                        />
+                    </>
+                ) : null}
+
                 <Text style={styles.etiqueta}>Correo electrónico</Text>
                 <TextInput
-                    style={[styles.input, mensajeError && !correo.trim() && styles.inputError]}
+                    accessibilityLabel="Correo electrónico"
+                    style={styles.input}
                     value={correo}
-                    onChangeText={(texto) => {
-                        setCorreo(texto);
-                        limpiarError();
-                    }}
+                    onChangeText={setCorreo}
                     placeholder="usuario@correo.com"
                     placeholderTextColor={colores.textoSuave}
                     keyboardType="email-address"
@@ -53,26 +90,46 @@ export default function LoginScreen({ onLogin }) {
                     autoCorrect={false}
                     autoComplete="email"
                     textContentType="emailAddress"
-                    onSubmitEditing={iniciarSesion}
+                    returnKeyType="next"
                 />
 
                 <Text style={styles.etiqueta}>Contraseña</Text>
                 <TextInput
-                    style={[styles.input, mensajeError && !clave.trim() && styles.inputError]}
+                    accessibilityLabel="Contraseña"
+                    style={styles.input}
                     value={clave}
-                    onChangeText={(texto) => {
-                        setClave(texto);
-                        limpiarError();
-                    }}
-                    placeholder="Tu contraseña"
+                    onChangeText={setClave}
+                    placeholder={modoRegistro ? 'Mínimo 8 caracteres' : 'Tu contraseña'}
                     placeholderTextColor={colores.textoSuave}
                     secureTextEntry
                     autoCapitalize="none"
                     autoCorrect={false}
-                    autoComplete="password"
-                    textContentType="password"
-                    onSubmitEditing={iniciarSesion}
+                    autoComplete={modoRegistro ? 'new-password' : 'current-password'}
+                    textContentType={modoRegistro ? 'newPassword' : 'password'}
+                    onSubmitEditing={modoRegistro ? undefined : autenticar}
+                    returnKeyType={modoRegistro ? 'next' : 'go'}
                 />
+
+                {modoRegistro ? (
+                    <>
+                        <Text style={styles.etiqueta}>Confirmar contraseña</Text>
+                        <TextInput
+                            accessibilityLabel="Confirmar contraseña"
+                            style={styles.input}
+                            value={confirmacionClave}
+                            onChangeText={setConfirmacionClave}
+                            placeholder="Repite tu contraseña"
+                            placeholderTextColor={colores.textoSuave}
+                            secureTextEntry
+                            autoCapitalize="none"
+                            autoCorrect={false}
+                            autoComplete="new-password"
+                            textContentType="newPassword"
+                            onSubmitEditing={autenticar}
+                            returnKeyType="go"
+                        />
+                    </>
+                ) : null}
 
                 {mensajeError ? (
                     <View style={styles.cajaError} accessibilityRole="alert">
@@ -80,8 +137,33 @@ export default function LoginScreen({ onLogin }) {
                     </View>
                 ) : null}
 
-                <Pressable style={estilosComunes.botonPrimario} onPress={iniciarSesion}>
-                    <Text style={estilosComunes.textoBotonPrimario}>Iniciar sesión</Text>
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: cargando }}
+                    style={[estilosComunes.botonPrimario, cargando && styles.botonCargando]}
+                    disabled={cargando}
+                    onPress={autenticar}
+                >
+                    {cargando ? (
+                        <ActivityIndicator color="#ffffff" />
+                    ) : (
+                        <Text style={estilosComunes.textoBotonPrimario}>
+                            {modoRegistro ? 'Crear cuenta' : 'Iniciar sesión'}
+                        </Text>
+                    )}
+                </Pressable>
+
+                <Pressable
+                    accessibilityRole="button"
+                    disabled={cargando}
+                    onPress={cambiarModo}
+                    style={styles.cambiarModo}
+                >
+                    <Text style={styles.textoCambiarModo}>
+                        {modoRegistro
+                            ? '¿Ya tienes cuenta? Inicia sesión'
+                            : '¿No tienes cuenta? Regístrate'}
+                    </Text>
                 </Pressable>
             </View>
         </View>
@@ -93,28 +175,28 @@ const styles = StyleSheet.create({
         flex: 1,
         justifyContent: 'center',
         paddingHorizontal: 24,
-        paddingVertical: 32,
+        paddingVertical: 24,
         backgroundColor: colores.fondo,
     },
     header: {
         alignItems: 'center',
-        marginBottom: 28,
+        marginBottom: 22,
         gap: 8,
     },
     logoWrap: {
         backgroundColor: colores.primarioClaro,
         borderRadius: 50,
-        padding: 16,
+        padding: 14,
         marginBottom: 4,
     },
     logo: {
         fontFamily: fuentes.bold,
-        fontSize: 40,
+        fontSize: 36,
         color: colores.marca,
     },
     titulo: {
         fontFamily: fuentes.bold,
-        fontSize: 26,
+        fontSize: 25,
         color: colores.texto,
         textAlign: 'center',
     },
@@ -131,6 +213,12 @@ const styles = StyleSheet.create({
         maxWidth: 360,
         alignSelf: 'center',
         gap: 8,
+    },
+    tituloFormulario: {
+        fontFamily: fuentes.semibold,
+        fontSize: 18,
+        color: colores.texto,
+        marginBottom: 4,
     },
     etiqueta: {
         fontFamily: fuentes.semibold,
@@ -149,9 +237,6 @@ const styles = StyleSheet.create({
         fontSize: 16,
         color: colores.texto,
     },
-    inputError: {
-        borderColor: '#c53030',
-    },
     cajaError: {
         backgroundColor: '#fef2f2',
         borderWidth: 1,
@@ -166,12 +251,16 @@ const styles = StyleSheet.create({
         color: '#991b1b',
         lineHeight: 20,
     },
-    ayudaDemo: {
-        fontFamily: fuentes.regular,
-        fontSize: 12,
-        color: colores.textoSuave,
-        textAlign: 'center',
-        marginTop: 16,
-        lineHeight: 18,
+    botonCargando: {
+        opacity: 0.7,
+    },
+    cambiarModo: {
+        alignItems: 'center',
+        paddingVertical: 10,
+    },
+    textoCambiarModo: {
+        fontFamily: fuentes.semibold,
+        fontSize: 14,
+        color: colores.marca,
     },
 });

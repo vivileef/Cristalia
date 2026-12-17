@@ -15,6 +15,7 @@ import { formatearCoordenadas, formatearPrecision, obtenerUbicacionActual } from
 import { notificarSolicitudRegistrada } from '../utils/notificaciones';
 import { claveCliente } from '../utils/clientes';
 import { fechaIsoLocal } from '../utils/resumenFinanciero';
+import AvisoSincronizacion from '../components/AvisoSincronizacion';
 
 const FILTROS = [
     { clave: 'todos', label: 'Todos' },
@@ -24,10 +25,11 @@ const FILTROS = [
 
 export default function SolicitudScreen({
     trabajos,
+    errorSincronizacion = '',
+    onReintentarSincronizacion,
     clientesGuardados = [],
     onAgregarTrabajo,
     onActualizarTrabajo,
-    onAbrirPractica,
 }) {
     const [filtro, setFiltro] = useState('todos');
     const [cliente, setCliente] = useState('');
@@ -126,12 +128,29 @@ export default function SolicitudScreen({
         <View style={styles.pantalla}>
             <CabeceraMarca titulo="Solicitudes" subtitulo="Cotiza y revisa tus trabajos." />
             <ContenedorScroll>
+                <AvisoSincronizacion
+                    mensaje={errorSincronizacion}
+                    onReintentar={onReintentarSincronizacion}
+                />
                 <View style={styles.cotizacionUnificada}>
                     <BannerCotizacion variante="encabezado" />
                     <View style={styles.formularioCuerpo}>
                         <Text style={styles.formTitulo}>Nueva cotización</Text>
                 <Text style={estilosComunes.etiquetaInput}>Cliente</Text>
-                <TextInput style={estilosComunes.input} value={cliente} onChangeText={setCliente} placeholder="Nombre" />
+                <TextInput
+                    accessibilityLabel="Nombre del cliente"
+                    testID="solicitud-cliente"
+                    style={estilosComunes.input}
+                    value={cliente}
+                    onChangeText={setCliente}
+                    editable
+                    autoCapitalize="words"
+                    autoCorrect={false}
+                    autoComplete="name"
+                    placeholder="Escribe el nombre del cliente"
+                    placeholderTextColor={colores.textoSuave}
+                    returnKeyType="next"
+                />
                 {clientesGuardados.length > 0 ? (
                     <View style={styles.clientesGuardados}>
                         <Text style={styles.clientesGuardadosTitulo}>Clientes guardados</Text>
@@ -218,13 +237,6 @@ export default function SolicitudScreen({
                                     setAviso(`Ubicación registrada: ${formatearCoordenadas(punto)}`);
                                 }
                             }}
-                        />
-                    </View>
-                    <View style={styles.colBoton}>
-                        <Boton
-                            texto="Acelerómetro"
-                            variante="secundario"
-                            onPress={() => onAbrirPractica?.('acelerometro')}
                         />
                     </View>
                 </View>

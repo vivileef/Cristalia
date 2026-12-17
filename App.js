@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, StatusBar, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -48,12 +48,40 @@ import { configurarManejadorNotificaciones } from './src/utils/notificaciones';
 import { mostrarAviso } from './src/utils/feedback';
 import { ANCHO_MARCO_APP } from './src/theme/useLayout';
 import { clientesUnicosDesdeTrabajos } from './src/utils/clientes';
-import { persistirSesion, persistirTrabajos, restaurarDatosApp } from './src/utils/almacenamientoLocal';
+import {
+    eliminarSesion,
+    persistirSesion,
+    persistirTrabajos,
+    restaurarDatosApp,
+} from './src/utils/almacenamientoLocal';
+import { cargarTrabajosAPI, sincronizarTrabajosAPI } from './src/utils/trabajosApi';
+import {
+    cerrarSesionAPI,
+    iniciarSesionAPI,
+    obtenerUsuarioAPI,
+    registrarUsuarioAPI,
+} from './src/utils/authApi';
+import { ApiError } from './src/utils/apiHttp';
 
 configurarManejadorNotificaciones();
 
 function fechaLabelHoy() {
     return new Date().toLocaleDateString('es-EC', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function fusionarTrabajos(trabajosLocales, trabajosRemotos) {
+    const trabajosPorId = new Map(
+        trabajosLocales.map((trabajo) => [String(trabajo.id), trabajo]),
+    );
+    trabajosRemotos.forEach((trabajo) => {
+        trabajosPorId.set(String(trabajo.id), trabajo);
+    });
+
+    return [...trabajosPorId.values()];
+}
+
+function describirError(error) {
+    return error instanceof Error ? error.message : 'Error desconocido.';
 }
 
 export default function App() {
@@ -65,12 +93,22 @@ export default function App() {
 
     const [datosLocalesListos, setDatosLocalesListos] = useState(false);
     const [usuarioAutenticado, setUsuarioAutenticado] = useState(false);
+    const [sesionToken, setSesionToken] = useState('');
+    const [usuarioSesion, setUsuarioSesion] = useState(null);
+    const [mensajeAcceso, setMensajeAcceso] = useState('');
     const [pantallaActual, setPantallaActual] = useState(RUTAS.INICIO);
     const [trabajos, setTrabajos] = useState(trabajosIniciales);
+    const [trabajosApiListos, setTrabajosApiListos] = useState(false);
+    const [errorSincronizacionTrabajos, setErrorSincronizacionTrabajos] = useState('');
     const [trabajoSeleccionadoId, setTrabajoSeleccionadoId] = useState(null);
     const [ultimoPago, setUltimoPago] = useState(null);
     const [retornoTrabajos, setRetornoTrabajos] = useState(RUTAS.TRABAJOS);
     const [retornoPractica, setRetornoPractica] = useState(RUTAS.PERFIL);
+    const trabajosActuales = useRef(trabajos);
+    const colaSincronizacionTrabajos = useRef(Promise.resolve());
+    const numeroSincronizacion = useRef(0);
+
+    trabajosActuales.current = trabajos;
 
     const periodoInicio = useMemo(() => periodoReportePorDefecto(), []);
     const resumenInicio = useMemo(
@@ -88,26 +126,145 @@ export default function App() {
 
     useEffect(() => {
         let activo = true;
-        (async () => {
-            const { trabajos: guardados, sesionActiva } = await restaurarDatosApp();
-            if (!activo) return;
-            if (guardados) setTrabajos(guardados);
-            if (sesionActiva) setUsuarioAutenticado(true);
-            setDatosLocalesListos(true);
-        })();
+        const controller = new AbortController();
+        async function restaurarSesion() {
+            try {
+                const { trabajos: guardados, token, usuario } = await restaurarDatosApp();
+                if (!activo) return;
+                const trabajosLocales = guardados ?? trabajosActuales.current;
+                setTrabajos(trabajosLocales);
+
+                if (!token) return;
+
+                try {
+                    const usuarioValidado = await obtenerUsuarioAPI(token, controller.signal);
+                    if (!activo) return;
+
+                    await persistirSesion(token, usuarioValidado);
+                    setSesionToken(token);
+                    setUsuarioSesion(usuarioValidado);
+                    setUsuarioAutenticado(true);
+
+                    try {
+                        const trabajosRemotos = await cargarTrabajosAPI(token, controller.signal);
+                        if (!activo) return;
+                        setTrabajos(fusionarTrabajos(trabajosLocales, trabajosRemotos));
+                        setErrorSincronizacionTrabajos('');
+                    } catch (error) {
+                        if (!activo || (error instanceof Error && error.name === 'AbortError')) return;
+                        setErrorSincronizacionTrabajos(
+                            `No se pudieron cargar los trabajos de Laravel. ${describirError(error)}`,
+                        );
+                    }
+
+                    setTrabajosApiListos(true);
+                } catch (error) {
+                    if (!activo || (error instanceof Error && error.name === 'AbortError')) return;
+
+                    if (error instanceof ApiError && error.status === 401) {
+                        await eliminarSesion();
+                        setMensajeAcceso('Tu sesión venció. Inicia sesión de nuevo.');
+                    } else if (usuario) {
+                        setSesionToken(token);
+                        setUsuarioSesion(usuario);
+                        setUsuarioAutenticado(true);
+                        setTrabajosApiListos(true);
+                        setErrorSincronizacionTrabajos(
+                            `No se pudo validar la sesión con Laravel. ${describirError(error)}`,
+                        );
+                    } else {
+                        setMensajeAcceso(
+                            `No se pudo conectar con Laravel para validar la sesión. ${describirError(error)}`,
+                        );
+                    }
+                }
+            } catch (error) {
+                if (!activo) return;
+                setErrorSincronizacionTrabajos(
+                    `No se pudieron restaurar los datos del dispositivo. ${describirError(error)}`,
+                );
+            }
+        }
+
+        restaurarSesion().finally(() => {
+            if (activo) setDatosLocalesListos(true);
+        });
+
         return () => {
             activo = false;
+            controller.abort();
         };
     }, []);
 
     useEffect(() => {
         if (!datosLocalesListos) return;
-        persistirTrabajos(trabajos);
+        persistirTrabajos(trabajos).catch((error) => {
+            setErrorSincronizacionTrabajos(
+                `No se pudieron guardar los trabajos en este dispositivo. ${describirError(error)}`,
+            );
+        });
     }, [trabajos, datosLocalesListos]);
 
-    const iniciarSesion = () => {
+    useEffect(() => {
+        if (!trabajosApiListos || !sesionToken) return;
+
+        const numeroActual = ++numeroSincronizacion.current;
+        const snapshot = trabajos;
+        colaSincronizacionTrabajos.current = colaSincronizacionTrabajos.current
+            .then(() => {
+                if (numeroActual !== numeroSincronizacion.current) return null;
+                return sincronizarTrabajosAPI(snapshot, sesionToken);
+            })
+            .then(() => {
+                if (numeroActual === numeroSincronizacion.current) {
+                    setErrorSincronizacionTrabajos('');
+                }
+            })
+            .catch((error) => {
+                if (numeroActual === numeroSincronizacion.current) {
+                    const detalle =
+                        error instanceof Error ? error.message : 'Error de conexión desconocido.';
+                    setErrorSincronizacionTrabajos(
+                        `No se pudo sincronizar con Laravel. ${detalle}`,
+                    );
+                }
+            });
+    }, [trabajos, trabajosApiListos, sesionToken]);
+
+    const reintentarSincronizacionTrabajos = async () => {
+        try {
+            const trabajosRemotos = await cargarTrabajosAPI(sesionToken);
+            setTrabajos(fusionarTrabajos(trabajosActuales.current, trabajosRemotos));
+            setErrorSincronizacionTrabajos('');
+        } catch (error) {
+            setErrorSincronizacionTrabajos(
+                `No se pudo sincronizar con Laravel. ${describirError(error)}`,
+            );
+        }
+    };
+
+    const iniciarSesion = async ({ modoRegistro, nombre, correo, clave }) => {
+        const resultado = modoRegistro
+            ? await registrarUsuarioAPI(nombre, correo, clave)
+            : await iniciarSesionAPI(correo, clave);
+
+        await persistirSesion(resultado.token, resultado.usuario);
+        setSesionToken(resultado.token);
+        setUsuarioSesion(resultado.usuario);
         setUsuarioAutenticado(true);
-        persistirSesion(true);
+        setMensajeAcceso('');
+
+        try {
+            const trabajosRemotos = await cargarTrabajosAPI(resultado.token);
+            setTrabajos(fusionarTrabajos(trabajosActuales.current, trabajosRemotos));
+            setErrorSincronizacionTrabajos('');
+        } catch (error) {
+            setErrorSincronizacionTrabajos(
+                `La sesión inició, pero no se pudieron cargar los trabajos. ${describirError(error)}`,
+            );
+        }
+
+        setTrabajosApiListos(true);
     };
 
     const actualizarTrabajo = (id, cambios) => {
@@ -125,12 +282,34 @@ export default function App() {
         setPantallaActual(pantalla);
     };
 
-    const cerrarSesion = () => {
+    const cerrarSesion = async () => {
+        numeroSincronizacion.current += 1;
+        let errorRevocacion = '';
+        try {
+            await cerrarSesionAPI(sesionToken);
+        } catch (error) {
+            errorRevocacion = describirError(error);
+        }
+
+        try {
+            await eliminarSesion();
+        } catch (error) {
+            errorRevocacion = [errorRevocacion, describirError(error)].filter(Boolean).join(' ');
+        }
         setUsuarioAutenticado(false);
-        persistirSesion(false);
+        setSesionToken('');
+        setUsuarioSesion(null);
+        setTrabajosApiListos(false);
         setPantallaActual(RUTAS.INICIO);
         setTrabajoSeleccionadoId(null);
         setUltimoPago(null);
+
+        if (errorRevocacion) {
+            mostrarAviso(
+                'Sesión cerrada en este dispositivo',
+                `No se pudo revocar el token en Laravel. ${errorRevocacion}`,
+            );
+        }
     };
 
     const guardarCotizacion = (borrador) => {
@@ -253,7 +432,7 @@ export default function App() {
                     <StatusBar barStyle="dark-content" backgroundColor={colores.fondoExterior} />
                     <SafeAreaView style={styles.areaContenido} edges={['top', 'left', 'right', 'bottom']}>
                         <View style={styles.marcoMovil}>
-                            <LoginScreen onLogin={iniciarSesion} />
+                            <LoginScreen onLogin={iniciarSesion} mensajeErrorInicial={mensajeAcceso} />
                         </View>
                     </SafeAreaView>
                 </View>
@@ -267,15 +446,21 @@ export default function App() {
             pantalla = (
                 <SolicitudScreen
                     trabajos={trabajos}
+                    errorSincronizacion={errorSincronizacionTrabajos}
+                    onReintentarSincronizacion={reintentarSincronizacionTrabajos}
                     clientesGuardados={clientesGuardados}
                     onAgregarTrabajo={agregarTrabajoDesdeSolicitud}
                     onActualizarTrabajo={actualizarTrabajo}
-                    onAbrirPractica={() => abrirPractica(RUTAS.ACELEROMETRO, RUTAS.SOLICITUDES)}
                 />
             );
             break;
         case RUTAS.SOLICITUDES_API:
-            pantalla = <SolicitudesAPI onVolver={() => setPantallaActual(RUTAS.SOLICITUDES)} />;
+            pantalla = (
+                <SolicitudesAPI
+                    token={sesionToken}
+                    onVolver={() => setPantallaActual(RUTAS.SOLICITUDES)}
+                />
+            );
             break;
         case RUTAS.PUBLICACIONES_API:
             pantalla = <PublicacionesAPI onVolver={() => setPantallaActual(RUTAS.SOLICITUDES)} />;
@@ -298,6 +483,7 @@ export default function App() {
             pantalla = (
                 <PerfilScreen
                     trabajos={trabajos}
+                    usuarioActual={usuarioSesion}
                     onCerrarSesion={cerrarSesion}
                     onAbrirPractica={(p) => {
                         const map = {
@@ -320,7 +506,14 @@ export default function App() {
             pantalla = <NotificacionesPush enMenu onVolver={() => setPantallaActual(retornoPractica)} />;
             break;
         case RUTAS.TRABAJOS:
-            pantalla = <TrabajosScreen trabajos={trabajos} onAbrirTrabajo={(id) => abrirTrabajo(id, RUTAS.TRABAJOS)} />;
+            pantalla = (
+                <TrabajosScreen
+                    trabajos={trabajos}
+                    errorSincronizacion={errorSincronizacionTrabajos}
+                    onReintentarSincronizacion={reintentarSincronizacionTrabajos}
+                    onAbrirTrabajo={(id) => abrirTrabajo(id, RUTAS.TRABAJOS)}
+                />
+            );
             break;
         case RUTAS.REPORTES:
             pantalla = <ReportesScreen trabajos={trabajos} />;
@@ -338,6 +531,8 @@ export default function App() {
             pantalla = (
                 <CotizacionGuardadaScreen
                     trabajo={trabajoSeleccionado}
+                    errorSincronizacion={errorSincronizacionTrabajos}
+                    onReintentarSincronizacion={reintentarSincronizacionTrabajos}
                     onVolver={() => setPantallaActual(RUTAS.TRABAJOS)}
                     onAprobar={(id) => {
                         actualizarTrabajo(id, { estado: 'aprobado' });

@@ -7,13 +7,19 @@ import BadgeEstado from '../components/badgeEstado';
 import { colores, estadoTrabajo } from '../theme/colores';
 import { estilosComunes } from '../theme/estilosComunes';
 import { formatearUsd, saldoPendiente } from '../data/datosGrupo';
+import AvisoSincronizacion from '../components/AvisoSincronizacion';
 
 const FILTROS = [{ clave: 'todos', label: 'Todos los estados' }, ...Object.keys(estadoTrabajo).map((k) => ({
     clave: k,
     label: estadoTrabajo[k].etiqueta,
 }))];
 
-export default function TrabajosScreen({ trabajos, onAbrirTrabajo }) {
+export default function TrabajosScreen({
+    trabajos,
+    errorSincronizacion = '',
+    onReintentarSincronizacion,
+    onAbrirTrabajo,
+}) {
     const [busqueda, setBusqueda] = useState('');
     const [filtro, setFiltro] = useState('todos');
     const [mostrarFiltros, setMostrarFiltros] = useState(false);
@@ -37,6 +43,10 @@ export default function TrabajosScreen({ trabajos, onAbrirTrabajo }) {
         <View style={styles.pantalla}>
             <CabeceraMarca titulo="Trabajos" subtitulo="Cada trabajo y lo que falta por cobrar." />
             <ContenedorScroll>
+                <AvisoSincronizacion
+                    mensaje={errorSincronizacion}
+                    onReintentar={onReintentarSincronizacion}
+                />
                 <View style={styles.buscar}>
                     <Ionicons name="search" size={22} color={colores.textoSuave} />
                     <TextInput

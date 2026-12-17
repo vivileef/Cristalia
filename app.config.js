@@ -55,6 +55,7 @@ module.exports = {
         plugins: [
             ...(useDevClientNative ? ['expo-dev-client'] : []),
             'expo-font',
+            'expo-secure-store',
             [
                 'expo-notifications',
                 {

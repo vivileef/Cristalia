@@ -12,9 +12,22 @@ import { confirmarAccion } from '../utils/feedback';
 import { abrirCamara, abrirGaleria } from '../utils/imagenes';
 import { fuentes } from '../theme/tipografia';
 
-export default function PerfilScreen({ trabajos = [], onCerrarSesion, onAbrirPractica }) {
+export default function PerfilScreen({
+    trabajos = [],
+    usuarioActual,
+    onCerrarSesion,
+    onAbrirPractica,
+}) {
     const [fotoPerfil, setFotoPerfil] = useState(null);
     const pendiente = trabajos.reduce((acc, t) => acc + saldoPendiente(t), 0);
+    const nombrePerfil = usuarioActual?.name ?? usuario.nombre;
+    const correoPerfil = usuarioActual?.email ?? usuario.correo;
+    const inicialesPerfil = nombrePerfil
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map((parte) => parte[0].toUpperCase())
+        .join('');
 
     const cerrarSesion = () => {
         confirmarAccion('Cerrar sesión', '¿Salir de Cristalia?', () => {
@@ -30,19 +43,14 @@ export default function PerfilScreen({ trabajos = [], onCerrarSesion, onAbrirPra
                 {fotoPerfil ? (
                     <Image source={{ uri: fotoPerfil }} style={styles.avatarImagen} accessibilityLabel="Foto de perfil" />
                 ) : (
-                    <Text style={styles.avatarTexto}>{usuario.iniciales}</Text>
+                    <Text style={styles.avatarTexto}>{inicialesPerfil || usuario.iniciales}</Text>
                 )}
             </View>
-            <Text style={styles.nombre}>{usuario.nombre}</Text>
-            <Text style={styles.rol}>
-                {usuario.rol} · {usuario.empresa}
-            </Text>
-
-            <Text style={estilosComunes.etiquetaInput}>Teléfono</Text>
-            <Text style={styles.dato}>{usuario.telefono}</Text>
+            <Text style={styles.nombre}>{nombrePerfil}</Text>
+            <Text style={styles.rol}>Cuenta del taller · {usuario.empresa}</Text>
 
             <Text style={estilosComunes.etiquetaInput}>Correo</Text>
-            <Text style={styles.dato}>{usuario.correo}</Text>
+            <Text style={styles.dato}>{correoPerfil}</Text>
 
             <Text style={styles.resumen}>
                 {trabajos.length} trabajos · Por cobrar {formatearMoneda(pendiente)}

@@ -5,6 +5,7 @@ import { CabeceraVolver } from '../components/cabecera';
 import { SOLICITUDES_API_URL } from '../constants/api';
 import { colores } from '../theme/colores';
 import { fuentes } from '../theme/tipografia';
+import { cargarSolicitudesAPI } from '../utils/trabajosApi';
 
 function SolicitudItem({ solicitud }) {
     return (
@@ -16,7 +17,7 @@ function SolicitudItem({ solicitud }) {
     );
 }
 
-export default function SolicitudesAPI({ onVolver }) {
+export default function SolicitudesAPI({ token, onVolver }) {
     const [solicitudes, setSolicitudes] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState('');
@@ -32,30 +33,7 @@ export default function SolicitudesAPI({ onVolver }) {
             setSolicitudes([]);
 
             try {
-                const respuesta = await fetch(SOLICITUDES_API_URL, {
-                    headers: { Accept: 'application/json' },
-                    signal: controller.signal,
-                });
-
-                if (!respuesta.ok) {
-                    throw new Error(`El servidor respondió con estado HTTP ${respuesta.status}.`);
-                }
-
-                const datos = await respuesta.json();
-                const respuestaValida =
-                    Array.isArray(datos) &&
-                    datos.every(
-                        (solicitud) =>
-                            solicitud &&
-                            (typeof solicitud.id === 'string' || typeof solicitud.id === 'number') &&
-                            typeof solicitud.asunto === 'string' &&
-                            typeof solicitud.estado === 'string',
-                    );
-
-                if (!respuestaValida) {
-                    throw new Error('La respuesta debe ser una lista con id, asunto y estado.');
-                }
-
+                const datos = await cargarSolicitudesAPI(token, controller.signal);
                 if (activo) setSolicitudes(datos);
             } catch (e) {
                 if (e instanceof Error && e.name === 'AbortError') return;
@@ -74,7 +52,7 @@ export default function SolicitudesAPI({ onVolver }) {
             activo = false;
             controller.abort();
         };
-    }, [intento]);
+    }, [intento, token]);
 
     const reintentar = () => setIntento((actual) => actual + 1);
 

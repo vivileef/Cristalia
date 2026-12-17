@@ -1,13 +1,16 @@
 <?php
 
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\TrabajoController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/solicitudes', static function () {
-    return response()->json([
-        ['id' => 1, 'asunto' => 'Cotización de ventana para sala', 'estado' => 'Pendiente'],
-        ['id' => 2, 'asunto' => 'Instalación de puerta de vidrio', 'estado' => 'En proceso'],
-        ['id' => 3, 'asunto' => 'Reparación de mampara', 'estado' => 'Pendiente'],
-        ['id' => 4, 'asunto' => 'Medición para vitrina comercial', 'estado' => 'Completada'],
-        ['id' => 5, 'asunto' => 'Cambio de vidrio templado', 'estado' => 'En proceso'],
-    ]);
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:6,1');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:6,1');
+
+Route::middleware('auth:sanctum')->group(function (): void {
+    Route::get('/user', [AuthController::class, 'currentUser']);
+    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::get('/solicitudes', [TrabajoController::class, 'solicitudes']);
+    Route::get('/trabajos', [TrabajoController::class, 'index']);
+    Route::put('/trabajos', [TrabajoController::class, 'sync']);
 });

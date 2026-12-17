@@ -6,8 +6,16 @@ import BadgeEstado from '../components/badgeEstado';
 import { colores } from '../theme/colores';
 import { estilosComunes } from '../theme/estilosComunes';
 import { formatearUsd } from '../data/datosGrupo';
+import AvisoSincronizacion from '../components/AvisoSincronizacion';
 
-export default function CotizacionGuardadaScreen({ trabajo, onVolver, onAprobar, onEditar }) {
+export default function CotizacionGuardadaScreen({
+    trabajo,
+    errorSincronizacion = '',
+    onReintentarSincronizacion,
+    onVolver,
+    onAprobar,
+    onEditar,
+}) {
     if (!trabajo) return null;
     const c = trabajo.calculo;
 
@@ -23,6 +31,10 @@ export default function CotizacionGuardadaScreen({ trabajo, onVolver, onAprobar,
                     <Ionicons name="checkmark-circle" size={22} color={colores.marca} />
                     <Text style={styles.confirmacionTexto}>La cotización quedó registrada en tu taller.</Text>
                 </View>
+                <AvisoSincronizacion
+                    mensaje={errorSincronizacion}
+                    onReintentar={onReintentarSincronizacion}
+                />
 
                 <View style={estilosComunes.tarjeta}>
                     <View style={styles.filaRef}>
