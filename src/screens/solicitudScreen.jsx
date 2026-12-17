@@ -1,20 +1,33 @@
-import { useState, useMemo } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput, Image } from 'react-native';
+import { useState, useMemo, useEffect } from 'react';
+import {
+    Image,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { colores, estadoTrabajo } from '../theme/colores';
-import { materiales, formatearMoneda, siguienteEstado } from '../data/datosPractica';
+import {
+    materiales as materialesPredeterminados,
+    formatearMoneda,
+    formatearPrecioM2,
+    siguienteEstado,
+} from '../data/datosPractica';
 import { saldoPendiente } from '../data/datosGrupo';
 import { estilosComunes } from '../theme/estilosComunes';
 import { CabeceraMarca } from '../components/cabecera';
 import { ContenedorScroll } from '../components/contenedorScroll';
 import { BannerCotizacion } from '../components/bannerCotizacion';
 import { fuentes } from '../theme/tipografia';
-import { calcularTotalCotizacion } from '../utils/cotizacion';
 import Boton from '../components/Boton';
 import { abrirCamara, abrirGaleria } from '../utils/imagenes';
-import { formatearCoordenadas, formatearPrecision, obtenerUbicacionActual } from '../utils/ubicacion';
-import { notificarSolicitudRegistrada } from '../utils/notificaciones';
 import { claveCliente } from '../utils/clientes';
 import { fechaIsoLocal } from '../utils/resumenFinanciero';
+import { normalizarTexto } from '../utils/texto';
 import AvisoSincronizacion from '../components/AvisoSincronizacion';
 
 const FILTROS = [
@@ -28,100 +41,98 @@ export default function SolicitudScreen({
     errorSincronizacion = '',
     onReintentarSincronizacion,
     clientesGuardados = [],
+    materialesDisponibles = materialesPredeterminados,
+    cargandoMateriales = false,
+    errorMateriales = '',
+    onReintentarMateriales,
     onAgregarTrabajo,
     onActualizarTrabajo,
+    onRegistrarPago,
+    onIrPagos,
 }) {
     const [filtro, setFiltro] = useState('todos');
     const [cliente, setCliente] = useState('');
     const [descripcion, setDescripcion] = useState('');
-    const [ancho, setAncho] = useState('');
-    const [alto, setAlto] = useState('');
-    const [materialId, setMaterialId] = useState(materiales[0].id);
-    const [totalMostrado, setTotalMostrado] = useState(null);
+    const [totalManual, setTotalManual] = useState('');
+    const [materialId, setMaterialId] = useState(materialesDisponibles[0]?.id ?? '');
+    const [selectorMaterialAbierto, setSelectorMaterialAbierto] = useState(false);
+    const [busquedaMaterial, setBusquedaMaterial] = useState('');
     const [aviso, setAviso] = useState('');
+    const [avisoEsError, setAvisoEsError] = useState(false);
     const [fotoReferencia, setFotoReferencia] = useState(null);
-    const [ubicacionSitio, setUbicacionSitio] = useState(null);
-    const [leyendoUbicacion, setLeyendoUbicacion] = useState(false);
+
+    useEffect(() => {
+        if (!materialesDisponibles.some((material) => String(material.id) === String(materialId))) {
+            setMaterialId(materialesDisponibles[0]?.id ?? '');
+        }
+    }, [materialesDisponibles, materialId]);
+
+    const materialSeleccionado =
+        materialesDisponibles.find((material) => String(material.id) === String(materialId)) ??
+        materialesDisponibles[0];
+
+    const mostrarAviso = (mensaje, esError = false) => {
+        setAviso(mensaje);
+        setAvisoEsError(esError);
+    };
 
     const lista = useMemo(() => {
         if (filtro === 'todos') return trabajos;
         return trabajos.filter((t) => t.estado === filtro);
     }, [filtro, trabajos]);
 
-    const onCalcular = () => {
-        const r = calcularTotalCotizacion(ancho, alto, materialId);
-        if (!r) {
-            setTotalMostrado(null);
-            setAviso('Ingresa ancho y alto válidos (metros).');
-            return;
-        }
-        setTotalMostrado(r.total);
-        setAviso(`Total calculado: ${formatearMoneda(r.total)}`);
-    };
+    const materialesFiltrados = useMemo(() => {
+        const consulta = normalizarTexto(busquedaMaterial.trim());
+        return materialesDisponibles.filter((material) =>
+            normalizarTexto(material.nombre).includes(consulta),
+        );
+    }, [materialesDisponibles, busquedaMaterial]);
 
-    const onGuardar = async () => {
+    const onGuardar = () => {
         if (!cliente.trim()) {
-            setAviso('Escribe el nombre del cliente.');
+            mostrarAviso('Escribe el nombre del cliente.', true);
             return;
         }
-        const r = calcularTotalCotizacion(ancho, alto, materialId);
-        if (!r) {
-            setAviso('Ingresa medidas válidas y pulsa Calcular.');
+        const entradaTotal = totalManual.trim();
+        if (!/^\d+(?:[.,]\d{1,2})?$/.test(entradaTotal)) {
+            mostrarAviso('Ingresa un monto numérico válido, con máximo dos decimales.', true);
+            return;
+        }
+        const totalCentavos = Math.round(Number(entradaTotal.replace(',', '.')) * 100);
+        if (
+            !Number.isSafeInteger(totalCentavos) ||
+            totalCentavos <= 0 ||
+            totalCentavos > 999_999_999_999
+        ) {
+            mostrarAviso('El monto debe ser mayor que cero y no superar $9.999.999.999,99.', true);
             return;
         }
 
         const nombreCliente = cliente.trim();
 
-        try {
-            onAgregarTrabajo({
-                id: String(Date.now()),
-                cliente: nombreCliente,
-                descripcion: descripcion.trim() || 'Trabajo de vidriería',
-                material: r.material.nombre,
-                total: r.total,
-                pagado: 0,
-                estado: 'cotizado',
-                fecha: fechaIsoLocal(),
-                ...(fotoReferencia ? { fotoReferencia } : {}),
-                ...(ubicacionSitio ? { ubicacion: ubicacionSitio } : {}),
-            });
+        const idTrabajo = onAgregarTrabajo({
+            cliente: nombreCliente,
+            descripcion: descripcion.trim() || 'Trabajo de vidriería',
+            material: materialSeleccionado?.nombre ?? 'Material por definir',
+            total: totalCentavos / 100,
+            pagado: 0,
+            estado: 'cotizado',
+            fecha: fechaIsoLocal(),
+            ...(fotoReferencia ? { fotoReferencia } : {}),
+        });
 
-            // Solo tras guardado exitoso (integración grupal — guía §12)
-            await notificarSolicitudRegistrada(nombreCliente);
-
-            setCliente('');
-            setDescripcion('');
-            setAncho('');
-            setAlto('');
-            setFotoReferencia(null);
-            setUbicacionSitio(null);
-            setTotalMostrado(null);
-            setFiltro('cotizado');
-            setAviso(`Guardado: cotización de ${formatearMoneda(r.total)} para ${nombreCliente}.`);
-        } catch {
-            setAviso('No se pudo completar el guardado o la notificación.');
-        }
+        setCliente('');
+        setDescripcion('');
+        setTotalManual('');
+        setFotoReferencia(null);
+        setFiltro('cotizado');
+        onIrPagos?.(idTrabajo);
     };
 
     const avanzarEstado = (trabajo) => {
         const nuevo = siguienteEstado(trabajo.estado);
         if (nuevo === trabajo.estado) return;
         onActualizarTrabajo(trabajo.id, { estado: nuevo });
-    };
-
-    const registrarPago = (trabajo) => {
-        const pendiente = saldoPendiente(trabajo);
-        if (pendiente <= 0) {
-            setAviso('Este trabajo ya está pagado.');
-            return;
-        }
-        const anticipo = Math.round(pendiente / 2);
-        const pagado = trabajo.pagado + anticipo;
-        onActualizarTrabajo(trabajo.id, {
-            pagado,
-            estado: pagado >= trabajo.total ? 'cobrado' : trabajo.estado,
-        });
-        setAviso(`Pago registrado: ${formatearMoneda(anticipo)}`);
     };
 
     return (
@@ -131,6 +142,10 @@ export default function SolicitudScreen({
                 <AvisoSincronizacion
                     mensaje={errorSincronizacion}
                     onReintentar={onReintentarSincronizacion}
+                />
+                <AvisoSincronizacion
+                    mensaje={errorMateriales}
+                    onReintentar={onReintentarMateriales}
                 />
                 <View style={styles.cotizacionUnificada}>
                     <BannerCotizacion variante="encabezado" />
@@ -182,21 +197,12 @@ export default function SolicitudScreen({
                 <Text style={estilosComunes.etiquetaInput}>Descripción (opcional)</Text>
                 <TextInput style={estilosComunes.input} value={descripcion} onChangeText={setDescripcion} placeholder="Ej. Ventana" />
 
-                <Text style={estilosComunes.etiquetaInput}>Foto y sensores (opcional)</Text>
+                <Text style={estilosComunes.etiquetaInput}>Foto (opcional)</Text>
                 {fotoReferencia ? (
                     <View style={styles.contenedorFoto}>
                         <Image source={{ uri: fotoReferencia }} style={styles.vistaPrevia} accessibilityLabel="Vista previa de la foto" />
                         <TouchableOpacity activeOpacity={0.7} onPress={() => setFotoReferencia(null)}>
                             <Text style={styles.quitarFoto}>Quitar foto</Text>
-                        </TouchableOpacity>
-                    </View>
-                ) : null}
-                {ubicacionSitio ? (
-                    <View style={styles.cajaUbicacion}>
-                        <Text style={styles.textoUbicacion}>{formatearCoordenadas(ubicacionSitio)}</Text>
-                        <Text style={styles.subUbicacion}>{formatearPrecision(ubicacionSitio)}</Text>
-                        <TouchableOpacity activeOpacity={0.7} onPress={() => setUbicacionSitio(null)}>
-                            <Text style={styles.quitarFoto}>Quitar ubicación</Text>
                         </TouchableOpacity>
                     </View>
                 ) : null}
@@ -222,67 +228,132 @@ export default function SolicitudScreen({
                         />
                     </View>
                 </View>
-                <View style={styles.filaBotonesFoto}>
-                    <View style={styles.colBoton}>
-                        <Boton
-                            texto={leyendoUbicacion ? 'GPS…' : 'GPS'}
-                            variante="secundario"
-                            deshabilitado={leyendoUbicacion}
-                            onPress={async () => {
-                                setLeyendoUbicacion(true);
-                                const punto = await obtenerUbicacionActual();
-                                setLeyendoUbicacion(false);
-                                if (punto) {
-                                    setUbicacionSitio(punto);
-                                    setAviso(`Ubicación registrada: ${formatearCoordenadas(punto)}`);
-                                }
-                            }}
-                        />
-                    </View>
-                </View>
-
-                <View style={styles.fila}>
-                    <View style={styles.mitad}>
-                        <Text style={estilosComunes.etiquetaInput}>Ancho (m)</Text>
-                        <TextInput style={estilosComunes.input} value={ancho} onChangeText={setAncho} keyboardType="decimal-pad" placeholder="2.0" />
-                    </View>
-                    <View style={styles.mitad}>
-                        <Text style={estilosComunes.etiquetaInput}>Alto (m)</Text>
-                        <TextInput style={estilosComunes.input} value={alto} onChangeText={setAlto} keyboardType="decimal-pad" placeholder="1.2" />
-                    </View>
+                <View style={styles.campoTotal}>
+                    <Text style={estilosComunes.etiquetaInput}>Monto total de la cotización (USD)</Text>
+                    <TextInput
+                        accessibilityLabel="Monto total de la cotización en dólares"
+                        style={estilosComunes.input}
+                        value={totalManual}
+                        onChangeText={(valor) => {
+                            setTotalManual(valor);
+                            if (avisoEsError) mostrarAviso('');
+                        }}
+                        keyboardType="decimal-pad"
+                        maxLength={14}
+                        placeholder="Ej. 250.00"
+                    />
                 </View>
 
                 <Text style={estilosComunes.etiquetaInput}>Material</Text>
-                <View style={styles.filaMateriales}>
-                    {materiales.map((m) => (
-                        <TouchableOpacity
-                            key={m.id}
-                            activeOpacity={0.7}
-                            style={[styles.opcionMaterial, materialId === m.id && styles.opcionMaterialActiva]}
-                            onPress={() => {
-                                setMaterialId(m.id);
-                                setTotalMostrado(null);
-                            }}
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityState={{ expanded: selectorMaterialAbierto }}
+                    disabled={cargandoMateriales || materialesDisponibles.length === 0}
+                    style={[
+                        styles.selectorMaterial,
+                        (cargandoMateriales || materialesDisponibles.length === 0) &&
+                            styles.selectorMaterialDeshabilitado,
+                    ]}
+                    onPress={() => {
+                        if (selectorMaterialAbierto) setBusquedaMaterial('');
+                        setSelectorMaterialAbierto((abierto) => !abierto);
+                    }}
+                >
+                    <View style={styles.selectorMaterialTexto}>
+                        <Text style={styles.nombreMaterialSeleccionado}>
+                            {cargandoMateriales
+                                ? 'Cargando materiales…'
+                                : materialSeleccionado?.nombre ?? 'Selecciona un material'}
+                        </Text>
+                            {!cargandoMateriales && materialSeleccionado ? (
+                            <Text style={styles.precioMaterialSeleccionado}>
+                                    {formatearPrecioM2(materialSeleccionado.precioRef)} / m²
+                            </Text>
+                        ) : null}
+                    </View>
+                    <Ionicons
+                        name={selectorMaterialAbierto ? 'chevron-up' : 'chevron-down'}
+                        size={20}
+                        color={colores.textoSuave}
+                    />
+                </Pressable>
+                {selectorMaterialAbierto && !cargandoMateriales ? (
+                    <View style={styles.listaMateriales}>
+                        <View style={styles.buscarMaterial}>
+                            <Ionicons name="search" size={18} color={colores.textoSuave} />
+                            <TextInput
+                                accessibilityLabel="Buscar material"
+                                style={styles.entradaBusquedaMaterial}
+                                value={busquedaMaterial}
+                                onChangeText={setBusquedaMaterial}
+                                placeholder="Buscar material"
+                                placeholderTextColor={colores.textoSuave}
+                                autoCapitalize="none"
+                                returnKeyType="search"
+                            />
+                            {busquedaMaterial ? (
+                                <Pressable
+                                    accessibilityRole="button"
+                                    accessibilityLabel="Limpiar búsqueda de materiales"
+                                    onPress={() => setBusquedaMaterial('')}
+                                >
+                                    <Ionicons name="close-circle" size={19} color={colores.textoSuave} />
+                                </Pressable>
+                            ) : null}
+                        </View>
+                        <ScrollView
+                            nestedScrollEnabled
+                            keyboardShouldPersistTaps="handled"
+                            style={styles.opcionesMaterial}
                         >
-                            <Text style={styles.opcionTexto}>{m.nombre}</Text>
-                        </TouchableOpacity>
-                    ))}
-                </View>
-
-                {totalMostrado != null ? (
-                    <Text style={styles.totalCalc}>Total: {formatearMoneda(totalMostrado)}</Text>
+                            {materialesFiltrados.map((material, indice) => {
+                                const seleccionado = String(material.id) === String(materialId);
+                                return (
+                                    <Pressable
+                                        key={String(material.id)}
+                                        accessibilityRole="button"
+                                        accessibilityState={{ selected: seleccionado }}
+                                        style={[
+                                            styles.opcionMaterial,
+                                            seleccionado && styles.opcionMaterialActiva,
+                                            indice === materialesFiltrados.length - 1 &&
+                                                styles.ultimaOpcionMaterial,
+                                        ]}
+                                        onPress={() => {
+                                            setMaterialId(material.id);
+                                            setSelectorMaterialAbierto(false);
+                                            setBusquedaMaterial('');
+                                        }}
+                                    >
+                                        <Text style={styles.opcionTexto}>{material.nombre}</Text>
+                                        <Text style={styles.precioOpcion}>
+                                            {formatearPrecioM2(material.precioRef)} / m²
+                                        </Text>
+                                    </Pressable>
+                                );
+                            })}
+                            {materialesFiltrados.length === 0 ? (
+                                <Text style={styles.sinMateriales}>
+                                    No hay materiales que coincidan con la búsqueda.
+                                </Text>
+                            ) : null}
+                        </ScrollView>
+                    </View>
                 ) : null}
 
-                {aviso ? <Text style={styles.aviso}>{aviso}</Text> : null}
-
                 <View style={styles.filaBotones}>
-                    <View style={styles.colBoton}>
-                        <Boton texto="Calcular" variante="secundario" onPress={onCalcular} />
-                    </View>
                     <View style={styles.colBoton}>
                         <Boton texto="Guardar" onPress={onGuardar} />
                     </View>
                 </View>
+                {aviso ? (
+                    <Text
+                        accessibilityRole={avisoEsError ? 'alert' : 'text'}
+                        style={[styles.aviso, avisoEsError && styles.avisoError]}
+                    >
+                        {aviso}
+                    </Text>
+                ) : null}
                     </View>
                 </View>
 
@@ -300,7 +371,12 @@ export default function SolicitudScreen({
             </View>
 
             {lista.map((t) => (
-                <TarjetaTrabajo key={t.id} trabajo={t} onAvanzar={() => avanzarEstado(t)} onPago={() => registrarPago(t)} />
+                <TarjetaTrabajo
+                    key={t.id}
+                    trabajo={t}
+                    onAvanzar={() => avanzarEstado(t)}
+                    onPago={() => onRegistrarPago?.(t.id)}
+                />
             ))}
             </ContenedorScroll>
         </View>
@@ -320,9 +396,6 @@ function TarjetaTrabajo({ trabajo: t, onAvanzar, onPago }) {
             <Text style={styles.material}>{t.material || t.vidrio || 'Material por definir'}</Text>
             {t.fotoReferencia ? (
                 <Image source={{ uri: t.fotoReferencia }} style={styles.fotoTrabajo} accessibilityLabel="Foto del trabajo" />
-            ) : null}
-            {t.ubicacion ? (
-                <Text style={styles.ubicacionTrabajo}>Sitio: {formatearCoordenadas(t.ubicacion)}</Text>
             ) : null}
             <View style={[styles.badge, { backgroundColor: est.fondo, alignSelf: 'flex-start' }]}>
                 <Text style={[styles.badgeTexto, { color: est.color }]}>{est.etiqueta}</Text>
@@ -366,50 +439,97 @@ const styles = StyleSheet.create({
         marginBottom: 8,
         color: colores.texto,
     },
-    fila: {
+    campoTotal: { width: '100%' },
+    selectorMaterial: {
+        minHeight: 54,
         flexDirection: 'row',
-        width: '100%',
-    },
-    mitad: {
-        flex: 1,
-        marginRight: 8,
-    },
-    filaMateriales: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        marginBottom: 8,
-    },
-    opcionMaterial: {
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: 14,
         paddingVertical: 10,
-        paddingHorizontal: 12,
-        borderRadius: 8,
+        marginBottom: 8,
         borderWidth: 1,
         borderColor: colores.borde,
-        marginRight: 8,
-        marginBottom: 8,
-        backgroundColor: colores.fondo,
+        borderRadius: 12,
+        backgroundColor: colores.tarjeta,
+    },
+    selectorMaterialDeshabilitado: { opacity: 0.6 },
+    selectorMaterialTexto: { flex: 1, gap: 3 },
+    nombreMaterialSeleccionado: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: colores.texto,
+    },
+    precioMaterialSeleccionado: {
+        fontSize: 12,
+        color: colores.textoSuave,
+    },
+    listaMateriales: {
+        maxHeight: 290,
+        marginBottom: 12,
+        borderWidth: 1,
+        borderColor: colores.borde,
+        borderRadius: 12,
+        backgroundColor: colores.tarjeta,
+        overflow: 'hidden',
+    },
+    buscarMaterial: {
+        minHeight: 48,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 8,
+        paddingHorizontal: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: colores.borde,
+    },
+    entradaBusquedaMaterial: {
+        flex: 1,
+        minHeight: 46,
+        fontSize: 14,
+        color: colores.texto,
+    },
+    opcionesMaterial: { maxHeight: 238 },
+    opcionMaterial: {
+        minHeight: 52,
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 12,
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        borderBottomWidth: 1,
+        borderBottomColor: colores.borde,
+        backgroundColor: colores.tarjeta,
     },
     opcionMaterialActiva: {
-        borderColor: colores.primario,
         backgroundColor: colores.primarioClaro,
     },
+    ultimaOpcionMaterial: { borderBottomWidth: 0 },
     opcionTexto: {
+        flex: 1,
         fontSize: 13,
         color: colores.texto,
     },
-    totalCalc: {
-        fontSize: 16,
-        fontWeight: '700',
-        color: colores.exito,
-        marginBottom: 8,
+    precioOpcion: {
+        flexShrink: 0,
+        fontSize: 11,
+        color: colores.textoSuave,
+    },
+    sinMateriales: {
+        padding: 14,
+        fontSize: 13,
+        color: colores.textoSuave,
+        textAlign: 'center',
     },
     aviso: {
         fontSize: 14,
-        color: colores.primarioOscuro,
-        backgroundColor: colores.primarioClaro,
-        padding: 10,
-        borderRadius: 8,
-        marginBottom: 8,
+        color: colores.exito,
+        marginTop: 8,
+        marginHorizontal: 4,
+        lineHeight: 20,
+    },
+    avisoError: {
+        color: '#b91c1c',
     },
     filaBotones: {
         flexDirection: 'row',
@@ -516,31 +636,6 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         flexWrap: 'wrap',
         marginBottom: 8,
-    },
-    cajaUbicacion: {
-        backgroundColor: colores.fondo,
-        borderRadius: 8,
-        padding: 10,
-        borderWidth: 1,
-        borderColor: colores.borde,
-        marginBottom: 8,
-    },
-    textoUbicacion: {
-        fontSize: 14,
-        fontWeight: '600',
-        color: colores.texto,
-        fontVariant: ['tabular-nums'],
-    },
-    subUbicacion: {
-        fontSize: 12,
-        color: colores.textoSuave,
-        marginTop: 4,
-    },
-    ubicacionTrabajo: {
-        fontSize: 12,
-        color: colores.textoSuave,
-        marginTop: 6,
-        fontVariant: ['tabular-nums'],
     },
     fotoTrabajo: {
         width: '100%',

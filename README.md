@@ -1,6 +1,6 @@
 # Cristalia Equipo (ULEAM)
 
-App móvil grupal para talleres de vidriería y aluminio: cotizaciones, trabajos, reportes y notificaciones. Stack: **Expo SDK 57** y **React Native**. En el dispositivo se muestra como **Cristalia Equipo** (distinta de la práctica individual **Cristalia**).
+App móvil grupal para talleres de vidriería y aluminio: cotizaciones, trabajos, materiales, pagos y reportes. Stack: **Expo SDK 57** y **React Native**. En el dispositivo se muestra como **Cristalia Equipo** (distinta de la práctica individual **Cristalia**).
 
 ## Inicio rápido
 
@@ -8,28 +8,20 @@ App móvil grupal para talleres de vidriería y aluminio: cotizaciones, trabajos
 git clone https://github.com/vivileef/Cristalia.git
 cd Cristalia
 npm install
-# Copia google-services.json desde Firebase (ver docs/PUSH-ANDROID.md); no va en Git.
 npm start          # Expo Go
-npm run start:apk  # APK EAS + push remota
+npm run start:apk  # APK EAS de desarrollo
 ```
 
 | Comando | Uso |
 |---------|-----|
 | `npm start` | Desarrollo con **Expo Go** |
-| `npm run start:apk` | **Cristalia Equipo** instalada (push FCM) |
+| `npm run start:apk` | **Cristalia Equipo** instalada (dev client) |
 | `npm run build:android` | Generar APK con EAS (`development`) |
-| `npm run google-services:upload` | Subir `google-services.json` a EAS (secret) |
 | `npm run web` | Navegador |
 
 **APK oficial (1.0.1):** [d286ec26 en Expo](https://expo.dev/accounts/velyevy/projects/cristalia-solicitudes/builds/d286ec26-8039-461d-bf41-4a11ccf165d3)
 
-**Seguridad:** nunca hagas commit de `google-services.json`. Si una clave se filtró, restríngela o regénérala en Google Cloud y vuelve a subir el archivo a EAS (detalle en [docs/PUSH-ANDROID.md](docs/PUSH-ANDROID.md)).
-
 **Cuentas:** la app permite crear una cuenta e iniciar sesión con correo y contraseña. Laravel guarda las cuentas en `users` y las contraseñas con hash; los trabajos y cotizaciones son compartidos por el taller entre cuentas.
-
-## Push y Android
-
-Toda la configuración (EAS, Firebase, FCM, pruebas) está en **[docs/PUSH-ANDROID.md](docs/PUSH-ANDROID.md)**.
 
 ## Práctica: estado con Context API
 
@@ -41,7 +33,9 @@ Para las evidencias, captura: (1) la lista vacía con total 0, (2) una solicitud
 
 ## Práctica: API Laravel
 
-El único backend Laravel completo del proyecto está en `laravel-runtime` (no en `backend/laravel`, que contiene una ruta de ejemplo antigua). Las cotizaciones, los clientes y el estado de cada trabajo se guardan en la tabla `trabajos` de SQLite, archivo `laravel-runtime/database/database.sqlite`. La pantalla **Trabajos** los vuelve a cargar desde Laravel y **Reportes** usa esos mismos trabajos.
+El único backend Laravel completo del proyecto está en `laravel-runtime` (no en `backend/laravel`, que contiene una ruta de ejemplo antigua). Las cotizaciones, los clientes y el estado de cada trabajo se guardan en la tabla `trabajos` de SQLite, archivo `laravel-runtime/database/database.sqlite`. El catálogo de materiales y su precio por m² se guardan en `materiales`; desde **Materiales** puedes crear, buscar, editar y eliminar entradas. Los trabajos ya guardados conservan el nombre del material aunque luego se edite o quite del catálogo. La pantalla **Trabajos** los vuelve a cargar desde Laravel y **Reportes** usa esos mismos trabajos.
+
+Al guardar una solicitud en **Solicitudes**, la app abre **Pagos**. Allí puedes revisar el total recibido y pendiente por cliente e iniciar el registro de un pago.
 
 Inicia el backend en una terminal desde la raíz del proyecto:
 
@@ -60,19 +54,20 @@ npm start
 
 `--no-reload` evita que el servidor local de PHP pierda la configuración de SQLite al iniciarse en Windows. Si cambias `.env`, reinicia el servidor manualmente.
 
-Al iniciar el backend por primera vez, `php artisan migrate` crea las tablas `users`, `personal_access_tokens` y `trabajos` en `laravel-runtime/database/database.sqlite`. En DB Browser for SQLite, abre ese archivo para revisar las cuentas, sesiones API y trabajos; `trabajos.cliente` contiene el nombre del cliente y `trabajos.detalles` guarda campos adicionales como medidas, ubicación e historial. Para consultar desde Laravel, ejecuta `php artisan tinker` y luego `DB::table('users')->get();` o `DB::table('trabajos')->get();`.
+Al iniciar el backend por primera vez, `php artisan migrate` crea las tablas `users`, `personal_access_tokens`, `trabajos`, `pagos` y `materiales` en `laravel-runtime/database/database.sqlite`. También precarga los materiales actuales. En DB Browser for SQLite, abre ese archivo para revisar cuentas, trabajos, pagos y materiales; `trabajos.cliente` contiene el nombre del cliente y `trabajos.detalles` conserva campos adicionales como medidas e historial. Cada fila de `pagos` guarda un cobro individual asociado al trabajo y a la cuenta que lo registró. `materiales` conserva la descripción y el precio por m². Para consultar desde Laravel, ejecuta `php artisan tinker` y luego `DB::table('users')->get();`, `DB::table('trabajos')->get();`, `DB::table('pagos')->get();` o `DB::table('materiales')->get();`.
 
-Regístrate desde la pantalla de acceso mientras Laravel está ejecutándose; después podrás iniciar sesión desde otro dispositivo conectado al mismo backend. Para que eso funcione, usa la IP local de la PC en `EXPO_PUBLIC_API_BASE_URL` en lugar de `127.0.0.1`. El API exige un token Sanctum para leer o guardar trabajos y solicitudes.
+Los importes pagados que ya existían antes de crear `pagos` se conservan en `trabajos.pagado`; no se inventan transacciones históricas sin fecha ni método conocidos. Los pagos nuevos sí aparecen individualmente en la tabla y en la sección **Pagos**.
+
+Regístrate desde la pantalla de acceso mientras Laravel está ejecutándose; después podrás iniciar sesión desde otro dispositivo conectado al mismo backend. Para que eso funcione, usa la IP local de la PC en `EXPO_PUBLIC_API_BASE_URL` en lugar de `127.0.0.1`. El API exige un token Sanctum para leer o guardar trabajos, solicitudes y materiales.
 
 ## Estructura
 
 ```
 App.js
 app.config.js
-src/screens/     # Inicio, Solicitudes, Push, …
+src/screens/     # Inicio, Solicitudes, Trabajos, Pagos, …
 src/components/
 src/utils/
-docs/PUSH-ANDROID.md
 ```
 
 ## Autoría

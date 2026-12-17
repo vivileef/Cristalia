@@ -16,3 +16,9 @@ export function formatearMoneda(valor) {
     if (!Number.isFinite(n)) return '$0';
     return `$${n.toLocaleString('es-EC', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`;
 }
+
+export function formatearPrecioM2(valor) {
+    const n = Number(valor);
+    if (!Number.isFinite(n)) return '$0.00';
+    return `$${n.toLocaleString('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}

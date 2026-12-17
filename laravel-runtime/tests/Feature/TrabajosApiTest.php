@@ -39,13 +39,15 @@ class TrabajosApiTest extends TestCase
             'fechaLabel' => '11 dic 2026',
             'historial' => [['titulo' => 'Cotización creada']],
             'medidas' => ['ancho' => 1.2, 'alto' => 1.5],
+            'fotoReferencia' => 'data:image/jpeg;base64,' . str_repeat('A', 5000),
         ];
 
         $this->putJson('/api/trabajos', ['trabajos' => [$trabajo]])
             ->assertOk()
             ->assertJsonPath('0.id', 'cot-001')
             ->assertJsonPath('0.cliente', 'Ana Pérez')
-            ->assertJsonPath('0.medidas.ancho', 1.2);
+            ->assertJsonPath('0.medidas.ancho', 1.2)
+            ->assertJsonPath('0.fotoReferencia', $trabajo['fotoReferencia']);
 
         $this->assertDatabaseHas('trabajos', [
             'id' => 'cot-001',
@@ -53,13 +55,12 @@ class TrabajosApiTest extends TestCase
             'estado' => 'cotizado',
         ]);
 
-        $trabajo['estado'] = 'aprobado';
-        $trabajo['pagado'] = 25.5;
-
-        $this->putJson('/api/trabajos', ['trabajos' => [$trabajo]])
-            ->assertOk()
-            ->assertJsonPath('0.estado', 'aprobado')
-            ->assertJsonPath('0.pagado', 25.5);
+        $this->postJson('/api/trabajos/cot-001/pagos', [
+            'monto' => 25.5,
+            'metodo' => 'Efectivo',
+        ])->assertCreated()
+            ->assertJsonPath('trabajo.estado', 'aprobado')
+            ->assertJsonPath('trabajo.pagado', 25.5);
 
         $this->getJson('/api/trabajos')
             ->assertOk()

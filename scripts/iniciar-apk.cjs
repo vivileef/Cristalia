@@ -5,7 +5,6 @@ const root = path.join(__dirname, '..');
 
 console.log('\nDevelopment build (Cristalia Equipo). Abre esa app, no Expo Go.');
 console.log('Misma Wi‑Fi: npm run start:apk:lan | Red distinta: npm run start:apk:tunnel');
-console.log('APK actual (Firebase): docs/PUSH-ANDROID.md\n');
 
 const extra = process.argv.slice(2);
 const tieneTunnel = extra.some((a) => a === '--tunnel' || a === '--t');

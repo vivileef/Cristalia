@@ -1,6 +1,9 @@
 import * as ImagePicker from 'expo-image-picker';
+import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import { Platform } from 'react-native';
 import { mostrarAviso } from './feedback';
+
+const MAX_FOTO_REFERENCIA = 2_000_000;
 
 async function permisoCamaraConcedido() {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
@@ -16,9 +19,44 @@ async function permisoGaleriaConcedido() {
     return false;
 }
 
-function uriDesdeResultado(result) {
+async function uriDesdeResultado(result) {
     if (result.canceled || !result.assets?.length) return null;
-    return result.assets[0].uri;
+
+    const asset = result.assets[0];
+    try {
+        const manipulator = ImageManipulator.manipulate(asset.uri);
+        if (asset.width >= asset.height && asset.width > 1280) {
+            manipulator.resize({ width: 1280 });
+        } else if (asset.height > 1280) {
+            manipulator.resize({ height: 1280 });
+        }
+
+        const image = await manipulator.renderAsync();
+        const optimized = await image.saveAsync({
+            format: SaveFormat.JPEG,
+            compress: 0.65,
+            base64: true,
+        });
+
+        if (!optimized.base64) {
+            throw new Error('No se pudo preparar la imagen para guardarla.');
+        }
+
+        const uri = `data:image/jpeg;base64,${optimized.base64}`;
+        if (uri.length > MAX_FOTO_REFERENCIA) {
+            mostrarAviso(
+                'La imagen es demasiado grande',
+                'Elige una imagen con menos detalle para poder guardarla.',
+            );
+            return null;
+        }
+
+        return uri;
+    } catch (error) {
+        const detalle = error instanceof Error ? error.message : 'Intenta con otra imagen.';
+        mostrarAviso('No se pudo preparar la foto', detalle);
+        return null;
+    }
 }
 
 export async function abrirGaleria() {
@@ -26,7 +64,7 @@ export async function abrirGaleria() {
     const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
         allowsEditing: true,
-        quality: 0.8,
+        quality: 1,
     });
     return uriDesdeResultado(result);
 }
@@ -38,7 +76,7 @@ export async function abrirCamara() {
     }
     const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ['images'],
-        quality: 0.8,
+        quality: 1,
     });
     return uriDesdeResultado(result);
 }

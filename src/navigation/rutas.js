@@ -8,14 +8,9 @@ export const RUTAS = {
     GESTOR_SOLICITUDES: 'gestorSolicitudes',
     TRABAJOS: 'trabajos',
     REPORTES: 'reportes',
-    AVISOS: 'avisos',
-    /** Pantalla de práctica push (nombre exigido en guía). */
-    NOTIFICACIONES: 'notificaciones',
+    PAGOS: 'pagos',
+    MATERIALES: 'materiales',
     PERFIL: 'perfil',
-    UBICACION: 'ubicacion',
-    ACELEROMETRO: 'acelerometro',
-    /** @deprecated Usar NOTIFICACIONES */
-    NOTIFICACIONES_PUSH: 'notificaciones',
     CREAR_COTIZACION: 'crearCotizacion',
     COTIZACION_GUARDADA: 'cotizacionGuardada',
     DETALLE_TRABAJO: 'detalleTrabajo',
@@ -28,18 +23,7 @@ export const RUTAS_CON_MENU_INFERIOR = [
     RUTAS.SOLICITUDES,
     RUTAS.TRABAJOS,
     RUTAS.REPORTES,
-    RUTAS.AVISOS,
-    RUTAS.NOTIFICACIONES,
+    RUTAS.PAGOS,
+    RUTAS.MATERIALES,
     RUTAS.PERFIL,
-];
-
-export const RUTAS_SIN_MENU_INFERIOR = [
-    RUTAS.UBICACION,
-    RUTAS.ACELEROMETRO,
-    RUTAS.NOTIFICACIONES,
-    RUTAS.CREAR_COTIZACION,
-    RUTAS.COTIZACION_GUARDADA,
-    RUTAS.DETALLE_TRABAJO,
-    RUTAS.REGISTRAR_PAGO,
-    RUTAS.PAGO_GUARDADO,
 ];

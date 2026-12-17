@@ -7,7 +7,12 @@ import { colores } from '../theme/colores';
 import { estilosComunes } from '../theme/estilosComunes';
 import { formatearUsd, saldoPendiente } from '../data/datosGrupo';
 
-export default function PagoGuardadoScreen({ trabajo, pago, onVolverDetalle }) {
+export default function PagoGuardadoScreen({
+    trabajo,
+    pago,
+    onVolverDetalle,
+    textoVolver = 'Volver al trabajo',
+}) {
     if (!trabajo || !pago) return null;
     const saldo = saldoPendiente(trabajo);
 
@@ -53,7 +58,7 @@ export default function PagoGuardadoScreen({ trabajo, pago, onVolverDetalle }) {
 
                 <Pressable style={estilosComunes.botonSecundario} onPress={onVolverDetalle}>
                     <Ionicons name="arrow-back" size={21} color={colores.marca} />
-                    <Text style={estilosComunes.textoBotonSecundario}>Volver al trabajo</Text>
+                    <Text style={estilosComunes.textoBotonSecundario}>{textoVolver}</Text>
                 </Pressable>
             </ContenedorScroll>
         </View>

@@ -12,8 +12,8 @@ export const iconosNav = {
     solicitudes: { outline: 'document-text-outline', filled: 'document-text' },
     trabajos: { outline: 'briefcase-outline', filled: 'briefcase' },
     reportes: { outline: 'stats-chart-outline', filled: 'stats-chart' },
-    avisos: { outline: 'megaphone-outline', filled: 'megaphone' },
-    notificaciones: { outline: 'notifications-outline', filled: 'notifications' },
+    pagos: { outline: 'cash-outline', filled: 'cash' },
+    materiales: { outline: 'cube-outline', filled: 'cube' },
     perfil: { outline: 'person-outline', filled: 'person' },
     volver: 'arrow-back',
     crear: 'add',
@@ -23,5 +23,4 @@ export const iconosNav = {
     flecha: 'arrow-forward',
     pago: 'cash-outline',
     check: 'checkmark',
-    descargar: 'download-outline',
 };

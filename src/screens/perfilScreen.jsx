@@ -16,7 +16,6 @@ export default function PerfilScreen({
     trabajos = [],
     usuarioActual,
     onCerrarSesion,
-    onAbrirPractica,
 }) {
     const [fotoPerfil, setFotoPerfil] = useState(null);
     const pendiente = trabajos.reduce((acc, t) => acc + saldoPendiente(t), 0);
@@ -56,7 +55,7 @@ export default function PerfilScreen({
                 {trabajos.length} trabajos · Por cobrar {formatearMoneda(pendiente)}
             </Text>
 
-            <Text style={styles.seccionAcciones}>Foto y sensores</Text>
+            <Text style={styles.seccionAcciones}>Foto y herramientas</Text>
             <View style={styles.filaAcciones}>
                 <View style={styles.botonAccion}>
                     <Boton
@@ -79,28 +78,6 @@ export default function PerfilScreen({
                     />
                 </View>
             </View>
-            <View style={styles.filaAcciones}>
-                <View style={styles.botonAccion}>
-                    <Boton texto="GPS" variante="secundario" onPress={() => onAbrirPractica?.('ubicacion')} />
-                </View>
-                <View style={styles.botonAccion}>
-                    <Boton
-                        texto="Acelerómetro"
-                        variante="secundario"
-                        onPress={() => onAbrirPractica?.('acelerometro')}
-                    />
-                </View>
-            </View>
-            <View style={styles.filaAcciones}>
-                <View style={styles.botonAccion}>
-                    <Boton
-                        texto="Notificaciones push"
-                        variante="secundario"
-                        onPress={() => onAbrirPractica?.('notificacionesPush')}
-                    />
-                </View>
-            </View>
-
             <View style={styles.zonaBoton}>
                 <Boton texto="Cerrar sesión" onPress={cerrarSesion} />
             </View>

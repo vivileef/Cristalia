@@ -19,15 +19,10 @@ export function periodoReportePorDefecto(fecha = new Date()) {
 }
 
 function parseIso(fechaIso) {
-    if (!fechaIso) return null;
+    if (typeof fechaIso !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(fechaIso)) return null;
     const d = new Date(`${fechaIso}T12:00:00`);
-    return Number.isNaN(d.getTime()) ? null : d;
-}
-
-export function formatearFechaCorta(fechaIso) {
-    const d = parseIso(fechaIso);
-    if (!d) return '';
-    return d.toLocaleDateString('es-EC', { day: 'numeric', month: 'short', year: 'numeric' });
+    if (Number.isNaN(d.getTime()) || fechaIsoLocal(d) !== fechaIso) return null;
+    return d;
 }
 
 export function formatearFechaLarga(fecha = new Date()) {
@@ -48,10 +43,11 @@ export function formatearRangoPeriodo(desdeIso, hastaIso) {
     return `${ini}–${fin}`;
 }
 
-export function calcularResumenTrabajos(trabajos, desdeIso, hastaIso) {
-    const desde = parseIso(desdeIso);
-    const hasta = parseIso(hastaIso);
-    if (!desde || !hasta) {
+export function calcularResumenTrabajos(trabajos, desdeIso = null, hastaIso = null) {
+    const filtrarPorFechas = desdeIso !== null || hastaIso !== null;
+    const desde = desdeIso ? parseIso(desdeIso) : null;
+    const hasta = hastaIso ? parseIso(hastaIso) : null;
+    if (filtrarPorFechas && (!desde || !hasta)) {
         return { cotizado: 0, cobrado: 0, pendiente: 0, filas: [] };
     }
 
@@ -60,8 +56,10 @@ export function calcularResumenTrabajos(trabajos, desdeIso, hastaIso) {
     const filas = [];
 
     for (const t of trabajos) {
-        const f = parseIso(t.fecha);
-        if (!f || f < desde || f > hasta) continue;
+        if (filtrarPorFechas) {
+            const fecha = parseIso(t.fecha);
+            if (!fecha || fecha < desde || fecha > hasta) continue;
+        }
         cotizado += Number(t.total) || 0;
         cobrado += Number(t.pagado) || 0;
         filas.push({

@@ -17,11 +17,9 @@ import SolicitudesAPI from './src/screens/SolicitudesAPI';
 import PublicacionesAPI from './src/screens/PublicacionesAPI';
 import AutenticacionToken from './src/screens/AutenticacionToken';
 import GestorSolicitudesScreen from './src/screens/GestorSolicitudesScreen';
-import AvisosScreen from './src/screens/avisosScreen';
+import PagosScreen from './src/screens/pagosScreen';
+import MaterialesScreen from './src/screens/materialesScreen';
 import PerfilScreen from './src/screens/perfilScreen';
-import UbicacionScreen from './src/screens/ubicacionScreen';
-import AcelerometroScreen from './src/screens/acelerometroScreen';
-import NotificacionesPush from './src/screens/NotificacionesPush';
 import CrearCotizacionScreen from './src/screens/crearCotizacionScreen';
 import CotizacionGuardadaScreen from './src/screens/cotizacionGuardadaScreen';
 import DetalleTrabajoScreen from './src/screens/detalleTrabajoScreen';
@@ -37,14 +35,13 @@ import {
     siguienteReferencia,
     trabajosIniciales,
 } from './src/data/datosGrupo';
-import { avisosIniciales } from './src/data/datosUsuario';
+import { materiales as materialesIniciales } from './src/data/datosPractica';
 import {
     calcularResumenTrabajos,
     fechaIsoLocal,
     formatearRangoPeriodo,
     periodoReportePorDefecto,
 } from './src/utils/resumenFinanciero';
-import { configurarManejadorNotificaciones } from './src/utils/notificaciones';
 import { mostrarAviso } from './src/utils/feedback';
 import { ANCHO_MARCO_APP } from './src/theme/useLayout';
 import { clientesUnicosDesdeTrabajos } from './src/utils/clientes';
@@ -54,7 +51,11 @@ import {
     persistirTrabajos,
     restaurarDatosApp,
 } from './src/utils/almacenamientoLocal';
-import { cargarTrabajosAPI, sincronizarTrabajosAPI } from './src/utils/trabajosApi';
+import {
+    cargarTrabajosAPI,
+    registrarPagoAPI,
+    sincronizarTrabajosAPI,
+} from './src/utils/trabajosApi';
 import {
     cerrarSesionAPI,
     iniciarSesionAPI,
@@ -62,8 +63,12 @@ import {
     registrarUsuarioAPI,
 } from './src/utils/authApi';
 import { ApiError } from './src/utils/apiHttp';
-
-configurarManejadorNotificaciones();
+import {
+    actualizarMaterialAPI,
+    cargarMaterialesAPI,
+    crearMaterialAPI,
+    eliminarMaterialAPI,
+} from './src/utils/materialesApi';
 
 function fechaLabelHoy() {
     return new Date().toLocaleDateString('es-EC', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -74,7 +79,13 @@ function fusionarTrabajos(trabajosLocales, trabajosRemotos) {
         trabajosLocales.map((trabajo) => [String(trabajo.id), trabajo]),
     );
     trabajosRemotos.forEach((trabajo) => {
-        trabajosPorId.set(String(trabajo.id), trabajo);
+        const trabajoLocal = trabajosPorId.get(String(trabajo.id));
+        trabajosPorId.set(String(trabajo.id), {
+            ...trabajo,
+            ...(trabajo.fotoReferencia || !trabajoLocal?.fotoReferencia
+                ? {}
+                : { fotoReferencia: trabajoLocal.fotoReferencia }),
+        });
     });
 
     return [...trabajosPorId.values()];
@@ -98,12 +109,16 @@ export default function App() {
     const [mensajeAcceso, setMensajeAcceso] = useState('');
     const [pantallaActual, setPantallaActual] = useState(RUTAS.INICIO);
     const [trabajos, setTrabajos] = useState(trabajosIniciales);
+    const [materialesCatalogo, setMaterialesCatalogo] = useState(materialesIniciales);
+    const [cargandoMateriales, setCargandoMateriales] = useState(false);
+    const [errorMateriales, setErrorMateriales] = useState('');
+    const [intentoCargaMateriales, setIntentoCargaMateriales] = useState(0);
     const [trabajosApiListos, setTrabajosApiListos] = useState(false);
     const [errorSincronizacionTrabajos, setErrorSincronizacionTrabajos] = useState('');
     const [trabajoSeleccionadoId, setTrabajoSeleccionadoId] = useState(null);
     const [ultimoPago, setUltimoPago] = useState(null);
     const [retornoTrabajos, setRetornoTrabajos] = useState(RUTAS.TRABAJOS);
-    const [retornoPractica, setRetornoPractica] = useState(RUTAS.PERFIL);
+    const [retornoPago, setRetornoPago] = useState(RUTAS.DETALLE_TRABAJO);
     const trabajosActuales = useRef(trabajos);
     const colaSincronizacionTrabajos = useRef(Promise.resolve());
     const numeroSincronizacion = useRef(0);
@@ -206,6 +221,39 @@ export default function App() {
     }, [trabajos, datosLocalesListos]);
 
     useEffect(() => {
+        const pantallaConCatalogo =
+            pantallaActual === RUTAS.SOLICITUDES || pantallaActual === RUTAS.MATERIALES;
+        if (!usuarioAutenticado || !sesionToken || !pantallaConCatalogo) {
+            setCargandoMateriales(false);
+            return undefined;
+        }
+
+        const controller = new AbortController();
+        let activo = true;
+        setCargandoMateriales(true);
+        setErrorMateriales('');
+
+        cargarMaterialesAPI(sesionToken, controller.signal)
+            .then((resultado) => {
+                if (activo) setMaterialesCatalogo(resultado);
+            })
+            .catch((error) => {
+                if (!activo || error?.name === 'AbortError') return;
+                setErrorMateriales(
+                    `No se pudieron cargar los materiales. ${describirError(error)}`,
+                );
+            })
+            .finally(() => {
+                if (activo) setCargandoMateriales(false);
+            });
+
+        return () => {
+            activo = false;
+            controller.abort();
+        };
+    }, [usuarioAutenticado, sesionToken, pantallaActual, intentoCargaMateriales]);
+
+    useEffect(() => {
         if (!trabajosApiListos || !sesionToken) return;
 
         const numeroActual = ++numeroSincronizacion.current;
@@ -271,15 +319,44 @@ export default function App() {
         setTrabajos((prev) => prev.map((t) => (t.id === id ? { ...t, ...cambios } : t)));
     };
 
+    const agregarMaterialCatalogo = async (material) => {
+        const guardado = await crearMaterialAPI(material, sesionToken);
+        setMaterialesCatalogo((actuales) =>
+            [...actuales, guardado].sort((a, b) => a.nombre.localeCompare(b.nombre)),
+        );
+        setErrorMateriales('');
+        return guardado;
+    };
+
+    const actualizarMaterialCatalogo = async (id, material) => {
+        const actualizado = await actualizarMaterialAPI(id, material, sesionToken);
+        setMaterialesCatalogo((actuales) =>
+            actuales
+                .map((actual) => (String(actual.id) === String(id) ? actualizado : actual))
+                .sort((a, b) => a.nombre.localeCompare(b.nombre)),
+        );
+        setErrorMateriales('');
+        return actualizado;
+    };
+
+    const eliminarMaterialCatalogo = async (id) => {
+        await eliminarMaterialAPI(id, sesionToken);
+        setMaterialesCatalogo((actuales) =>
+            actuales.filter((material) => String(material.id) !== String(id)),
+        );
+        setErrorMateriales('');
+    };
+
     const abrirTrabajo = (id, retorno = RUTAS.TRABAJOS) => {
         setTrabajoSeleccionadoId(id);
         setRetornoTrabajos(retorno);
         setPantallaActual(RUTAS.DETALLE_TRABAJO);
     };
 
-    const abrirPractica = (pantalla, desde = pantallaActual) => {
-        setRetornoPractica(desde);
-        setPantallaActual(pantalla);
+    const abrirRegistroPago = (id, retorno = RUTAS.DETALLE_TRABAJO) => {
+        setTrabajoSeleccionadoId(id);
+        setRetornoPago(retorno);
+        setPantallaActual(RUTAS.REGISTRAR_PAGO);
     };
 
     const cerrarSesion = async () => {
@@ -338,32 +415,30 @@ export default function App() {
     };
 
     const agregarTrabajoDesdeSolicitud = (trabajoSimple) => {
-        setTrabajos((prev) => {
-            const referencia = siguienteReferencia(prev);
-            const id = referencia.toLowerCase();
-            const nuevo = {
-                id,
-                referencia,
-                cliente: trabajoSimple.cliente,
-                descripcion: trabajoSimple.descripcion,
-                material: trabajoSimple.material,
-                total: trabajoSimple.total,
-                pagado: trabajoSimple.pagado ?? 0,
-                estado: trabajoSimple.estado || 'cotizado',
-                fecha: trabajoSimple.fecha || fechaIsoLocal(),
-                fechaLabel: fechaLabelHoy(),
-                ...(trabajoSimple.fotoReferencia ? { fotoReferencia: trabajoSimple.fotoReferencia } : {}),
-                ...(trabajoSimple.ubicacion ? { ubicacion: trabajoSimple.ubicacion } : {}),
-                historial: [
-                    {
-                        fecha: fechaLabelHoy(),
-                        titulo: 'Cotización creada',
-                        detalle: `${referencia} · ${formatearUsd(trabajoSimple.total)}`,
-                    },
-                ],
-            };
-            return [nuevo, ...prev];
-        });
+        const referencia = siguienteReferencia(trabajosActuales.current);
+        const id = referencia.toLowerCase();
+        const nuevo = {
+            id,
+            referencia,
+            cliente: trabajoSimple.cliente,
+            descripcion: trabajoSimple.descripcion,
+            material: trabajoSimple.material,
+            total: trabajoSimple.total,
+            pagado: trabajoSimple.pagado ?? 0,
+            estado: trabajoSimple.estado || 'cotizado',
+            fecha: trabajoSimple.fecha || fechaIsoLocal(),
+            fechaLabel: fechaLabelHoy(),
+            ...(trabajoSimple.fotoReferencia ? { fotoReferencia: trabajoSimple.fotoReferencia } : {}),
+            historial: [
+                {
+                    fecha: fechaLabelHoy(),
+                    titulo: 'Cotización creada',
+                    detalle: `${referencia} · ${formatearUsd(trabajoSimple.total)}`,
+                },
+            ],
+        };
+        setTrabajos((prev) => [nuevo, ...prev]);
+        return id;
     };
 
     const marcarComoInstalado = (id) => {
@@ -391,30 +466,54 @@ export default function App() {
         mostrarAviso('Instalado', `${t.referencia ?? 'Trabajo'} marcado como instalado.`);
     };
 
-    const registrarPago = ({ monto, metodo }) => {
+    const registrarPago = async ({ monto, metodo }) => {
         const t = trabajoSeleccionado;
-        if (!t) return;
-        const pagado = Math.round((Number(t.pagado) + monto) * 100) / 100;
-        const saldo = saldoPendiente({ ...t, pagado });
-        const refPago = `PAG-${t.referencia.replace('COT-', '')}-${String(Math.floor(Math.random() * 90) + 1).padStart(2, '0')}`;
+        if (!t) return false;
+        const montoCentavos = Math.round(Number(monto) * 100);
+        const saldoCentavos = Math.round(saldoPendiente(t) * 100);
+        if (
+            !Number.isSafeInteger(montoCentavos) ||
+            montoCentavos <= 0 ||
+            montoCentavos > saldoCentavos
+        ) {
+            return false;
+        }
+
+        const resultado = await registrarPagoAPI(
+            t.id,
+            { monto: montoCentavos / 100, metodo },
+            sesionToken,
+        );
+        const { pago, trabajo: trabajoActualizado } = resultado;
+        const pagado = trabajoActualizado.pagado;
+        const fechaPago = pago.fecha
+            ? new Date(pago.fecha).toLocaleDateString('es-EC', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+              })
+            : fechaLabelHoy();
         const evento = {
-            fecha: fechaLabelHoy(),
-            titulo: `Anticipo recibido · ${formatearUsd(monto)}`,
-            detalle: `${metodo} · ${refPago}`,
+            fecha: fechaPago,
+            titulo: `Pago recibido · ${formatearUsd(monto)}`,
+            detalle: `${metodo} · ${pago.referencia}`,
         };
         const historial = [evento, ...(t.historial ?? [])];
-        let estado = t.estado;
-        if (saldo <= 0) estado = 'cobrado';
-        else if (estado === 'cotizado') estado = 'aprobado';
 
-        actualizarTrabajo(t.id, { pagado, historial, estado });
+        actualizarTrabajo(t.id, {
+            pagado,
+            historial,
+            estado: trabajoActualizado.estado,
+        });
         setUltimoPago({
-            monto,
-            metodo,
-            referenciaPago: refPago,
-            fechaLabel: fechaLabelHoy(),
+            id: pago.id,
+            monto: pago.monto,
+            metodo: pago.metodo,
+            referenciaPago: pago.referencia,
+            fechaLabel: fechaPago,
         });
         setPantallaActual(RUTAS.PAGO_GUARDADO);
+        return true;
     };
 
     if (!fontsLoaded || !datosLocalesListos) {
@@ -449,8 +548,16 @@ export default function App() {
                     errorSincronizacion={errorSincronizacionTrabajos}
                     onReintentarSincronizacion={reintentarSincronizacionTrabajos}
                     clientesGuardados={clientesGuardados}
+                    materialesDisponibles={materialesCatalogo}
+                    cargandoMateriales={cargandoMateriales}
+                    errorMateriales={errorMateriales}
+                    onReintentarMateriales={() =>
+                        setIntentoCargaMateriales((actual) => actual + 1)
+                    }
                     onAgregarTrabajo={agregarTrabajoDesdeSolicitud}
                     onActualizarTrabajo={actualizarTrabajo}
+                    onRegistrarPago={(id) => abrirRegistroPago(id, RUTAS.SOLICITUDES)}
+                    onIrPagos={() => setPantallaActual(RUTAS.PAGOS)}
                 />
             );
             break;
@@ -471,11 +578,28 @@ export default function App() {
         case RUTAS.GESTOR_SOLICITUDES:
             pantalla = <GestorSolicitudesScreen onVolver={() => setPantallaActual(RUTAS.SOLICITUDES)} />;
             break;
-        case RUTAS.AVISOS:
+        case RUTAS.PAGOS:
             pantalla = (
-                <AvisosScreen
-                    avisosIniciales={avisosIniciales}
-                    onAbrirNotificacionesPush={() => setPantallaActual(RUTAS.NOTIFICACIONES)}
+                <PagosScreen
+                    trabajos={trabajos}
+                    token={sesionToken}
+                    onReintentarSincronizacion={reintentarSincronizacionTrabajos}
+                    onRegistrarPago={(id) => abrirRegistroPago(id, RUTAS.PAGOS)}
+                />
+            );
+            break;
+        case RUTAS.MATERIALES:
+            pantalla = (
+                <MaterialesScreen
+                    materiales={materialesCatalogo}
+                    cargando={cargandoMateriales}
+                    errorCarga={errorMateriales}
+                    onReintentar={() =>
+                        setIntentoCargaMateriales((actual) => actual + 1)
+                    }
+                    onAgregarMaterial={agregarMaterialCatalogo}
+                    onActualizarMaterial={actualizarMaterialCatalogo}
+                    onEliminarMaterial={eliminarMaterialCatalogo}
                 />
             );
             break;
@@ -485,25 +609,8 @@ export default function App() {
                     trabajos={trabajos}
                     usuarioActual={usuarioSesion}
                     onCerrarSesion={cerrarSesion}
-                    onAbrirPractica={(p) => {
-                        const map = {
-                            ubicacion: RUTAS.UBICACION,
-                            acelerometro: RUTAS.ACELEROMETRO,
-                            notificacionesPush: RUTAS.NOTIFICACIONES,
-                        };
-                        abrirPractica(map[p] ?? RUTAS.PERFIL, RUTAS.PERFIL);
-                    }}
                 />
             );
-            break;
-        case RUTAS.UBICACION:
-            pantalla = <UbicacionScreen onVolver={() => setPantallaActual(retornoPractica)} />;
-            break;
-        case RUTAS.ACELEROMETRO:
-            pantalla = <AcelerometroScreen onVolver={() => setPantallaActual(retornoPractica)} />;
-            break;
-        case RUTAS.NOTIFICACIONES:
-            pantalla = <NotificacionesPush enMenu onVolver={() => setPantallaActual(retornoPractica)} />;
             break;
         case RUTAS.TRABAJOS:
             pantalla = (
@@ -547,7 +654,7 @@ export default function App() {
                 <DetalleTrabajoScreen
                     trabajo={trabajoSeleccionado}
                     onVolver={() => setPantallaActual(retornoTrabajos)}
-                    onRegistrarPago={() => setPantallaActual(RUTAS.REGISTRAR_PAGO)}
+                    onRegistrarPago={(id) => abrirRegistroPago(id)}
                     onMarcarInstalado={marcarComoInstalado}
                 />
             );
@@ -556,7 +663,7 @@ export default function App() {
             pantalla = (
                 <RegistrarPagoScreen
                     trabajo={trabajoSeleccionado}
-                    onVolver={() => setPantallaActual(RUTAS.DETALLE_TRABAJO)}
+                    onVolver={() => setPantallaActual(retornoPago)}
                     onConfirmar={registrarPago}
                 />
             );
@@ -566,7 +673,14 @@ export default function App() {
                 <PagoGuardadoScreen
                     trabajo={trabajoSeleccionado}
                     pago={ultimoPago}
-                    onVolverDetalle={() => setPantallaActual(RUTAS.DETALLE_TRABAJO)}
+                    onVolverDetalle={() => setPantallaActual(retornoPago)}
+                    textoVolver={
+                        retornoPago === RUTAS.SOLICITUDES
+                            ? 'Volver a solicitudes'
+                            : retornoPago === RUTAS.PAGOS
+                              ? 'Volver a pagos'
+                              : 'Volver al trabajo'
+                    }
                 />
             );
             break;

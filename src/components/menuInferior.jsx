@@ -10,8 +10,8 @@ const SECCIONES = [
     { clave: RUTAS.SOLICITUDES, etiqueta: 'Solicitudes', ...iconosNav.solicitudes },
     { clave: RUTAS.TRABAJOS, etiqueta: 'Trabajos', ...iconosNav.trabajos },
     { clave: RUTAS.REPORTES, etiqueta: 'Reportes', ...iconosNav.reportes },
-    { clave: RUTAS.AVISOS, etiqueta: 'Avisos', ...iconosNav.avisos },
-    { clave: RUTAS.NOTIFICACIONES, etiqueta: 'Push', ...iconosNav.notificaciones },
+    { clave: RUTAS.PAGOS, etiqueta: 'Pagos', ...iconosNav.pagos },
+    { clave: RUTAS.MATERIALES, etiqueta: 'Materiales', ...iconosNav.materiales },
     { clave: RUTAS.PERFIL, etiqueta: 'Perfil', ...iconosNav.perfil },
 ];
 

@@ -10,6 +10,8 @@ export const API_BASE_URL =
 export const SOLICITUDES_API_URL =
     process.env.EXPO_PUBLIC_API_URL || `${API_BASE_URL}/solicitudes`;
 export const TRABAJOS_API_URL = `${API_BASE_URL}/trabajos`;
+export const PAGOS_API_URL = `${API_BASE_URL}/pagos`;
+export const MATERIALES_API_URL = `${API_BASE_URL}/materiales`;
 
 export const PUBLICACIONES_API_URL = 'https://jsonplaceholder.typicode.com/posts?_limit=5';
 

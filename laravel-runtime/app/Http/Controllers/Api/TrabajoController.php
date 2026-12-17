@@ -48,7 +48,7 @@ class TrabajoController extends Controller
             'trabajos.*.fecha' => ['nullable', 'date_format:Y-m-d'],
             'trabajos.*.fechaLabel' => ['nullable', 'string', 'max:80'],
             'trabajos.*.historial' => ['nullable', 'array'],
-            'trabajos.*.fotoReferencia' => ['nullable', 'string', 'max:4096'],
+            'trabajos.*.fotoReferencia' => ['nullable', 'string', 'max:2000000'],
             'trabajos.*.ubicacion' => ['nullable', 'array'],
             'trabajos.*.medidas' => ['nullable', 'array'],
             'trabajos.*.vidrio' => ['nullable', 'string', 'max:255'],
@@ -69,31 +69,49 @@ class TrabajoController extends Controller
             'fecha',
         ];
         $ahora = now();
-        $filas = [];
 
-        foreach ($validated['trabajos'] as $posicion => $trabajo) {
-            $filas[] = [
-                'id' => $trabajo['id'],
-                'posicion' => $posicion,
-                'referencia' => $trabajo['referencia'] ?? null,
-                'cliente' => $trabajo['cliente'],
-                'descripcion' => $trabajo['descripcion'],
-                'material' => $trabajo['material'] ?? null,
-                'total' => $trabajo['total'],
-                'pagado' => $trabajo['pagado'] ?? 0,
-                'estado' => $trabajo['estado'],
-                'fecha' => $trabajo['fecha'] ?? null,
-                'detalles' => json_encode(
-                    array_diff_key($trabajo, array_flip($columnasBase)),
-                    JSON_THROW_ON_ERROR,
-                ),
-                'created_at' => $ahora,
-                'updated_at' => $ahora,
-            ];
-        }
+        DB::transaction(function () use ($validated, $columnasBase, $ahora): void {
+            $filas = [];
 
-        if ($filas !== []) {
-            DB::transaction(function () use ($filas): void {
+            foreach ($validated['trabajos'] as $posicion => $trabajo) {
+                $existente = DB::table('trabajos')
+                    ->where('id', $trabajo['id'])
+                    ->lockForUpdate()
+                    ->first(['pagado']);
+                $estado = $trabajo['estado'];
+
+                if ($existente) {
+                    $pagadoCentavos = (int) round((float) $existente->pagado * 100);
+                    $totalCentavos = (int) round((float) $trabajo['total'] * 100);
+
+                    if ($pagadoCentavos >= $totalCentavos) {
+                        $estado = 'cobrado';
+                    } elseif ($pagadoCentavos > 0 && $estado === 'cotizado') {
+                        $estado = 'aprobado';
+                    }
+                }
+
+                $filas[] = [
+                    'id' => $trabajo['id'],
+                    'posicion' => $posicion,
+                    'referencia' => $trabajo['referencia'] ?? null,
+                    'cliente' => $trabajo['cliente'],
+                    'descripcion' => $trabajo['descripcion'],
+                    'material' => $trabajo['material'] ?? null,
+                    'total' => $trabajo['total'],
+                    'pagado' => $trabajo['pagado'] ?? 0,
+                    'estado' => $estado,
+                    'fecha' => $trabajo['fecha'] ?? null,
+                    'detalles' => json_encode(
+                        array_diff_key($trabajo, array_flip($columnasBase)),
+                        JSON_THROW_ON_ERROR,
+                    ),
+                    'created_at' => $ahora,
+                    'updated_at' => $ahora,
+                ];
+            }
+
+            if ($filas !== []) {
                 DB::table('trabajos')->upsert(
                     $filas,
                     ['id'],
@@ -104,15 +122,14 @@ class TrabajoController extends Controller
                         'descripcion',
                         'material',
                         'total',
-                        'pagado',
                         'estado',
                         'fecha',
                         'detalles',
                         'updated_at',
                     ],
                 );
-            });
-        }
+            }
+        });
 
         return response()->json($this->trabajosPersistidos());
     }

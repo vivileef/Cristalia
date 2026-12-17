@@ -40,10 +40,12 @@ export default function DetalleTrabajoScreen({ trabajo, onVolver, onRegistrarPag
                 </View>
 
                 <View style={styles.bloque}>
-                    <Pressable style={estilosComunes.botonPrimario} onPress={() => onRegistrarPago(trabajo.id)}>
-                        <Ionicons name="cash-outline" size={21} color="#fff" />
-                        <Text style={estilosComunes.textoBotonPrimario}>Registrar pago</Text>
-                    </Pressable>
+                    {saldo > 0 ? (
+                        <Pressable style={estilosComunes.botonPrimario} onPress={() => onRegistrarPago(trabajo.id)}>
+                            <Ionicons name="cash-outline" size={21} color="#fff" />
+                            <Text style={estilosComunes.textoBotonPrimario}>Registrar pago</Text>
+                        </Pressable>
+                    ) : null}
                     {yaInstalado ? (
                         <View style={[estilosComunes.botonSecundario, styles.botonInactivo]}>
                             <Ionicons name="checkmark-circle" size={21} color={colores.textoSuave} />

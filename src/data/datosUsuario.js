@@ -1,4 +1,4 @@
-/** Perfil de la administradora (coincide con login demo). */
+/** Datos generales del taller usados como respaldo visual del perfil. */
 export const usuario = {
     iniciales: process.env.EXPO_PUBLIC_DEMO_INITIALS || 'CT',
     nombre: process.env.EXPO_PUBLIC_DEMO_NAME || 'Equipo de prueba',
@@ -7,5 +7,3 @@ export const usuario = {
     telefono: process.env.EXPO_PUBLIC_DEMO_PHONE || 'No registrado',
     correo: process.env.EXPO_PUBLIC_DEMO_EMAIL || 'No registrado',
 };
-
-export const avisosIniciales = [];
